@@ -158,6 +158,16 @@ lemma exists_running (p : ntm.RunPath input) (h : p.last.Halted) :
 
 end RunPath
 
+/-- A run within `s` that ends in a halted configuration takes only running steps: cut it at its
+first halted configuration. -/
+lemma relatesWithinStepsOn_runningStepRel {s : Set (Cfg k Symbol State input)}
+    {c c' : Cfg k Symbol State input} {t : ℕ}
+    (h : (ntm.stepRel input).RelatesWithinStepsOn s c c' t) (hc' : c'.Halted) :
+    (ntm.runningStepRel input).RelatesWithinStepsOn s c c' t :=
+  let ⟨p, hh, hl, ht, hp⟩ := h
+  let ⟨q, hqh, hql, hqt, hq⟩ := RunPath.exists_running p (hl ▸ hc')
+  ⟨q, hqh.trans hh, hql.trans hl, hqt.trans ht, fun d hd => hp d (hq d hd)⟩
+
 /-- A run path starting at the initial configuration for `input`. -/
 structure ComputationPath (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)
     extends toRunPath : ntm.RunPath input where

@@ -7,7 +7,7 @@ Authors: Christian Reitwiessner, Samuel Schlesinger, Aviv Bar Natan
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
-public import Cslib.Computability.Machines.Turing.MultiTape.RunsWithin
+public import Cslib.Computability.Machines.Turing.MultiTape.TransformsWithin
 
 /-!
 # Sequential composition of machines on shared tapes
@@ -57,8 +57,8 @@ transforms `d'` into `d''`, then `seq` transforms `d` into `d''`: it takes the r
 theorem MultiTapeNTM.TransformsWithin.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
     {S : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithin d d' t₀ S)
     (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S :=
-  (h₀.mapRunning (combineLeftHom (handOver_some _)) rfl fun _ h => h).trans
-    (h₁.map combineRightHom fun _ h => h)
+  ((relatesWithinStepsOn_runningStepRel h₀ rfl).map (combineLeftHom (handOver_some _))
+    fun _ h => h).trans (h₁.map combineRightHom fun _ h => h)
 
 namespace MultiTapeTM
 

@@ -49,8 +49,8 @@ theorem ComputesInTimeAndSpace.concatenate {tm₁ : MultiTapeTM k₁ Symbol Stat
   obtain ⟨d₂, S₂, r₂, rfl, hs₂⟩ := computesInTimeAndSpace_iff_transformsWithin.mp h₂
   have h0 (l : Fin (k₁ + k₂)) : (0 : ℤ) ∈ Fin.append S₁ S₂ l := by
     cases l using Fin.addCases with
-    | left i => simpa using r₁.head_mem i
-    | right i => simpa using r₂.head_mem i
+    | left i => simpa using r₁.left_mem i
+    | right i => simpa using r₂.left_mem i
   let D₁ : Tapes (k₁ + k₂) Symbol input := ⟨d₁.inputPos, Fin.append d₁.workTapes fun _ _ => none,
     Fin.append d₁.workTapePos fun _ => 0, d₁.output⟩
   have ha : (tm₁.extendTapes (Fin.castAddEmb k₂)).TransformsWithin (.init _ input) D₁ t₁
@@ -62,13 +62,13 @@ theorem ComputesInTimeAndSpace.concatenate {tm₁ : MultiTapeTM k₁ Symbol Stat
       ⟨d₂.inputPos, Fin.append d₁.workTapes d₂.workTapes,
         Fin.append d₁.workTapePos d₂.workTapePos, d₁.output ++ d₂.output⟩ t₂ (Fin.append S₁ S₂) :=
     .extendTapes _ (by simpa [Tapes.restrict, Tapes.init, D₁] using r₂.prependOutput d₁.output)
-      (fun l hl => by cases l using Fin.addCases <;> simp_all [D₁]) fun l _ => ha.last_mem l
+      (fun l hl => by cases l using Fin.addCases <;> simp_all [D₁]) fun l _ => ha.right_mem l
   have hin : d₁.inputPos.val ≤ 1 + t₁ := by
     obtain ⟨p, hh, hl, ht, -⟩ := r₁
     simpa [hh, hl, Tapes.init] using (inputPos_last_runPath_le p).trans (Nat.add_le_add_left ht _)
   exact computesInTimeAndSpace_iff_transformsWithin.mpr ⟨_, _,
-    ((ha.seq (transformsWithin_rewindInput D₁ ha.last_mem)).seq hb).mono (by grind)
-      fun _ => subset_rfl, rfl, by simp [Fin.sum_univ_add]; lia⟩
+    ((ha.seq (transformsWithin_rewindInput D₁ ha.right_mem)).seq hb).mono (by grind)
+      subset_rfl, rfl, by simp [Fin.sum_univ_add]; lia⟩
 
 /-- Compute a function whose encoded output is the concatenation of two computed outputs.
 The input encoding is shared; the output types and encodings may differ. -/
