@@ -38,12 +38,12 @@ this is `Relation.RelatesWithinSteps`.
 
 @[expose] public section
 
-variable {α β : Type*} {r : SetRel α α} {s' : SetRel β β}
+variable {α β : Type*} {r : SetRel α α} {r' : SetRel β β}
 
 namespace RelSeries
 
 /-- A member of a mapped series is the image of a member. -/
-lemma exists_of_mem_map {p : RelSeries r} {f : r.Hom s'} {b : β} (hb : b ∈ p.map f) :
+lemma exists_of_mem_map {p : RelSeries r} {f : r.Hom r'} {b : β} (hb : b ∈ p.map f) :
     ∃ a ∈ p, f a = b :=
   let ⟨i, hi⟩ := hb
   ⟨p i, ⟨i, rfl⟩, hi⟩
@@ -115,8 +115,8 @@ lemma mono (h : r.RelatesWithinStepsOn s a b m) (hn : m ≤ n) (hst : s ⊆ t) :
   ⟨p, hh, hl, hm.trans hn, fun x hx => hst (hp x hx)⟩
 
 /-- A homomorphism of relations that maps `s` to `u` preserves reachability within them. -/
-lemma map (f : r.Hom s') (h : r.RelatesWithinStepsOn s a b n) (hf : Set.MapsTo f s u) :
-    s'.RelatesWithinStepsOn u (f a) (f b) n :=
+lemma map (f : r.Hom r') (h : r.RelatesWithinStepsOn s a b n) (hf : Set.MapsTo f s u) :
+    r'.RelatesWithinStepsOn u (f a) (f b) n :=
   let ⟨p, hh, hl, hn, hp⟩ := h
   ⟨p.map f, by simp [hh], by simp [hl], hn, fun _ hy =>
     let ⟨x, hx, e⟩ := RelSeries.exists_of_mem_map hy
