@@ -10,28 +10,30 @@ public import Cslib.Foundations.Relation.RelatesInSteps
 public import Mathlib.Order.RelSeries
 
 /-!
-# Relation series and bounded reachability
+# Relation series
 
 Lemmas on the members of relation series, and the translation between relation series and
 `Relation.RelatesWithinStepsOn`.
 
 ## Main results
 
+* `RelSeries.exists_of_mem_map`, `RelSeries.mem_or_mem_of_mem_smash`: the members of mapped and
+  joined series.
 * `Relation.relatesWithinStepsOn_iff_exists_relSeries`: `b` is reachable from `a` in at most `n`
-  steps within `P` exactly when there is a relation series from `a` to `b` of length at most `n`
-  whose members all satisfy `P`.
+  steps within `s` exactly when there is a relation series from `a` to `b` of length at most `n`
+  whose members all lie in `s`.
 -/
 
 @[expose] public section
 
 open scoped SetRel
 
-variable {α β : Type*} {r : SetRel α α} {s : SetRel β β}
+variable {α β : Type*} {r : SetRel α α} {s' : SetRel β β}
 
 namespace RelSeries
 
 /-- A member of a mapped series is the image of a member. -/
-lemma exists_of_mem_map {p : RelSeries r} {f : r.Hom s} {b : β} (hb : b ∈ p.map f) :
+lemma exists_of_mem_map {p : RelSeries r} {f : r.Hom s'} {b : β} (hb : b ∈ p.map f) :
     ∃ a ∈ p, f a = b :=
   let ⟨i, hi⟩ := hb
   ⟨p i, ⟨i, rfl⟩, hi⟩
@@ -43,9 +45,10 @@ lemma mem_or_mem_of_mem_smash {p q : RelSeries r} {h : p.last = q.head} {a : α}
   refine Fin.addCases (m := p.length) (n := q.length + 1) (fun j => .inl ⟨j.castSucc, ?_⟩)
     (fun j => .inr ⟨j, ?_⟩) j <;> simp [smash]
 
-/-- A series whose members satisfy `P` relates its ends within `P`, in its length. -/
-lemma relatesWithinStepsOn {P : α → Prop} (p : RelSeries r) (hp : ∀ x ∈ p, P x) :
-    Relation.RelatesWithinStepsOn (· ~[r] ·) P p.head p.last p.length := by
+/-- A series whose members lie in `s` reaches from its head to its last element within `s`, in its
+length. -/
+lemma relatesWithinStepsOn {s : Set α} (p : RelSeries r) (hp : ∀ x ∈ p, x ∈ s) :
+    Relation.RelatesWithinStepsOn (· ~[r] ·) s p.head p.last p.length := by
   induction p using RelSeries.inductionOn' with
   | singleton x => exact .refl (hp x ⟨0, rfl⟩)
   | snoc p x hx ih =>
@@ -56,14 +59,14 @@ end RelSeries
 
 namespace Relation
 
-/-- `b` is reachable from `a` in at most `n` steps of `r` within `P` exactly when there is a
-relation series of `r` from `a` to `b` of length at most `n` whose members all satisfy `P`. -/
-theorem relatesWithinStepsOn_iff_exists_relSeries {P : α → Prop} {a b : α} {n : ℕ} :
-    RelatesWithinStepsOn (· ~[r] ·) P a b n ↔
-      ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ n ∧ ∀ x ∈ p, P x := by
+/-- `b` is reachable from `a` in at most `n` steps of `r` within `s` exactly when there is a
+relation series of `r` from `a` to `b` of length at most `n` whose members all lie in `s`. -/
+theorem relatesWithinStepsOn_iff_exists_relSeries {s : Set α} {a b : α} {n : ℕ} :
+    RelatesWithinStepsOn (· ~[r] ·) s a b n ↔
+      ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ n ∧ ∀ x ∈ p, x ∈ s := by
   constructor
   · rintro ⟨ha, m, hm, h⟩
-    suffices ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ m ∧ ∀ x ∈ p, P x from
+    suffices ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ m ∧ ∀ x ∈ p, x ∈ s from
       let ⟨p, hh, hl, hlen, hp⟩ := this
       ⟨p, hh, hl, hlen.trans hm, hp⟩
     clear hm

@@ -12,9 +12,11 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 # Runs within given cells
 
 `MultiTapeNTM.RunsWithin ntm c c' t S` says that `ntm` runs from the configuration `c` to `c'` in
-at most `t` steps with the head of each work tape `i` within the cells `S i`: there is a run path
-from `c` to `c'` of length at most `t` whose configurations have their heads in `S`. Runs compose
-by `refl`, `single`, `head`, `trans` and `map`, and the space of a run is counted once, from `S`.
+at most `t` steps with the head of each work tape `i` within the cells `S i`. It is
+`Relation.RelatesWithinStepsOn` for the steps of `ntm` and the configurations satisfying
+`Cfg.HeadsWithin S`, and `RunsWithin.iff_exists_runPath` characterizes it by a run path. Runs
+compose by `refl`, `single`, `head`, `trans`, `mono`, `map` and `mapRunning`, and the space of a
+run is counted once, from `S`.
 
 `MultiTapeNTM.TransformsWithin ntm d d' t S` is the run of a whole machine: from its initial state
 on the tapes `d` to a halted configuration on the tapes `d'`, where `Tapes` is a configuration
@@ -82,7 +84,7 @@ variable {k' : ℕ} {State' : Type*} {input' : List Symbol} {ntm : MultiTapeNTM 
 `RunsWithin.iff_exists_runPath` gives it as a run path. -/
 def RunsWithin (ntm : MultiTapeNTM k Symbol State) (c c' : Cfg k Symbol State input) (t : ℕ)
     (S : Fin k → Finset ℤ) : Prop :=
-  Relation.RelatesWithinStepsOn ntm.Step (Cfg.HeadsWithin S) c c' t
+  Relation.RelatesWithinStepsOn ntm.Step {d | d.HeadsWithin S} c c' t
 
 namespace RunsWithin
 
@@ -90,60 +92,59 @@ namespace RunsWithin
 their heads within `S`. -/
 lemma iff_exists_runPath : ntm.RunsWithin c c' t S ↔
     ∃ p : ntm.RunPath input, p.head = c ∧ p.last = c' ∧ p.length ≤ t ∧
-      ∀ d ∈ p, ∀ i, d.workTapePos i ∈ S i :=
+      ∀ d ∈ p, d.HeadsWithin S :=
   Relation.relatesWithinStepsOn_iff_exists_relSeries (r := ntm.stepRel input)
 
 /-- A run starts with its heads within its cells. -/
 lemma head_mem (h : ntm.RunsWithin c c' t S) (i : Fin k) : c.workTapePos i ∈ S i :=
-  Relation.RelatesWithinStepsOn.head_mem h i
+  Relation.RelatesWithinStepsOn.left_mem h i
 
 /-- A run ends with its heads within its cells. -/
 lemma last_mem (h : ntm.RunsWithin c c' t S) (i : Fin k) : c'.workTapePos i ∈ S i :=
-  Relation.RelatesWithinStepsOn.last_mem h i
+  Relation.RelatesWithinStepsOn.right_mem h i
 
 /-- A configuration with its heads in `S` runs to itself in no steps. -/
-lemma refl (h : ∀ i, c.workTapePos i ∈ S i) : ntm.RunsWithin c c 0 S :=
+lemma refl (h : c.HeadsWithin S) : ntm.RunsWithin c c 0 S :=
   Relation.RelatesWithinStepsOn.refl h
 
 /-- A step between configurations with their heads in `S` is a run of one step. -/
-lemma single (h : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
-    (hc' : ∀ i, c'.workTapePos i ∈ S i) : ntm.RunsWithin c c' 1 S :=
+lemma single (h : ntm.Step c c') (hc : c.HeadsWithin S) (hc' : c'.HeadsWithin S) :
+    ntm.RunsWithin c c' 1 S :=
   Relation.RelatesWithinStepsOn.single h hc hc'
 
 /-- Runs compose, the times adding. -/
+@[trans]
 lemma trans (h : ntm.RunsWithin c c' t S) (h' : ntm.RunsWithin c' c'' t' S) :
     ntm.RunsWithin c c'' (t + t') S :=
   Relation.RelatesWithinStepsOn.trans h h'
 
 /-- A step from a configuration with its heads in `S`, followed by a run, is a run. -/
-lemma head (h : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
-    (h' : ntm.RunsWithin c' c'' t S) : ntm.RunsWithin c c'' (t + 1) S :=
+lemma head (h : ntm.Step c c') (hc : c.HeadsWithin S) (h' : ntm.RunsWithin c' c'' t S) :
+    ntm.RunsWithin c c'' (t + 1) S :=
   Relation.RelatesWithinStepsOn.head h hc h'
 
 /-- The time bound and the cells of a run can be increased. -/
-lemma mono {S' : Fin k → Finset ℤ} (h : ntm.RunsWithin c c' t S) (ht : t ≤ t')
-    (hS : ∀ i, S i ⊆ S' i) : ntm.RunsWithin c c' t' S' :=
+lemma mono {T : Fin k → Finset ℤ} (h : ntm.RunsWithin c c' t S) (ht : t ≤ t')
+    (hS : ∀ i, S i ⊆ T i) : ntm.RunsWithin c c' t' T :=
   Relation.RelatesWithinStepsOn.mono h ht fun _ hd i => hS i (hd i)
 
 /-- A homomorphism of step relations maps runs to runs, if it takes heads in `S` to heads in
 `S'`. -/
 lemma map (f : (ntm.stepRel input).Hom (ntm'.stepRel input')) (h : ntm.RunsWithin c c' t S)
-    (hS : ∀ d : Cfg k Symbol State input, (∀ i, d.workTapePos i ∈ S i) →
-      ∀ i, (f d).workTapePos i ∈ S' i) :
+    (hS : ∀ d : Cfg k Symbol State input, d.HeadsWithin S → (f d).HeadsWithin S') :
     ntm'.RunsWithin (f c) (f c') t S' :=
   Relation.RelatesWithinStepsOn.map f (fun _ _ h => f.map_rel' h) h hS
 
 /-- A homomorphism from the running steps maps a run to a halted configuration to a run. -/
 lemma mapRunning (f : (ntm.runningStepRel input).Hom (ntm'.stepRel input'))
     (h : ntm.RunsWithin c c' t S) (hc' : c'.Halted)
-    (hS : ∀ d : Cfg k Symbol State input, (∀ i, d.workTapePos i ∈ S i) →
-      ∀ i, (f d).workTapePos i ∈ S' i) :
-    ntm'.RunsWithin (f c) (f c') t S' :=
-  let ⟨p, hh, hl, ht, hp⟩ := iff_exists_runPath.mp h
-  let ⟨q, hqh, hql, hqt, hq⟩ := p.exists_running (hl ▸ hc')
-  Relation.RelatesWithinStepsOn.map f (fun _ _ h => f.map_rel' h)
-    ((Relation.relatesWithinStepsOn_iff_exists_relSeries (r := ntm.runningStepRel input)).mpr
-      ⟨q, hqh.trans hh, hql.trans hl, hqt.trans ht, fun d hd => hp d (hq d hd)⟩) hS
+    (hS : ∀ d : Cfg k Symbol State input, d.HeadsWithin S → (f d).HeadsWithin S') :
+    ntm'.RunsWithin (f c) (f c') t S' := by
+  obtain ⟨p, rfl, rfl, ht, hp⟩ := iff_exists_runPath.mp h
+  obtain ⟨q, hqh, hql, hqt, hq⟩ := p.exists_running hc'
+  rw [← hqh, ← hql]
+  exact ((q.relatesWithinStepsOn (s := {d | d.HeadsWithin S}) fun d hd => hp d (hq d hd)).mono
+    (hqt.trans ht) subset_rfl).map f (fun _ _ h => f.map_rel' h) fun d => hS d
 
 end RunsWithin
 
@@ -158,8 +159,8 @@ namespace TransformsWithin
 variable {d d' : Tapes k Symbol input}
 
 /-- The time bound and the cells of a transformation can be increased. -/
-lemma mono {S' : Fin k → Finset ℤ} (h : ntm.TransformsWithin d d' t S) (ht : t ≤ t')
-    (hS : ∀ i, S i ⊆ S' i) : ntm.TransformsWithin d d' t' S' :=
+lemma mono {T : Fin k → Finset ℤ} (h : ntm.TransformsWithin d d' t S) (ht : t ≤ t')
+    (hS : ∀ i, S i ⊆ T i) : ntm.TransformsWithin d d' t' T :=
   RunsWithin.mono h ht hS
 
 /-- A machine never reads its output, so a transformation can start with a word already on it. -/
