@@ -22,6 +22,9 @@ The lemma `RelatesInSteps.exists_isChainFromTo` allows to obtain a chain
 `List.IsChainFromTo.relatesInSteps` is the converse direction.
 `Relation.relatesInSteps_iff_exists_isChainFromTo` combines both.
 
+`Relation.RelatesWithinStepsOn r P` restricts `RelatesWithinSteps` to the subgraph induced by `P`:
+every element on the way, including both ends, satisfies `P`.
+
 Another result is `Relation.ReflTransGen.relatesInSteps_lt_encard`, which states that any element
 reachable from `a` is reachable in fewer steps than there are elements reachable from `a`.
 -/
@@ -266,6 +269,69 @@ lemma RelatesWithinSteps.map {α α' : Type*} {r : α → α → Prop} {r' : α'
     RelatesWithinSteps r' (g a) (g b) n := by
   obtain ⟨m, hm, hevals⟩ := h
   exact ⟨m, hm, RelatesInSteps.map g hg hevals⟩
+
+/-! ## RelatesWithinStepsOn - reachability within a subset -/
+
+/--
+`RelatesWithinStepsOn r P a b n` states that `b` is reachable from `a` in at most `n` steps of `r`
+within the subgraph induced by `P`: `a`, `b` and every element in between satisfy `P`.
+-/
+def RelatesWithinStepsOn (r : α → α → Prop) (P : α → Prop) (a b : α) (n : ℕ) : Prop :=
+  P a ∧ RelatesWithinSteps (fun x y => r x y ∧ P y) a b n
+
+namespace RelatesWithinStepsOn
+
+variable {P P' : α → Prop}
+
+/-- A run starts within `P`. -/
+lemma head_mem (h : RelatesWithinStepsOn r P a b n) : P a := h.1
+
+/-- A run ends within `P`. -/
+lemma last_mem (h : RelatesWithinStepsOn r P a b n) : P b := by
+  obtain ⟨ha, m, -, h⟩ := h
+  cases h with
+  | refl => exact ha
+  | tail _ _ _ _ h => exact h.2
+
+/-- An element within `P` reaches itself in no steps. -/
+lemma refl (ha : P a) : RelatesWithinStepsOn r P a a 0 := ⟨ha, .refl a⟩
+
+/-- A step between elements within `P` is a run of one step. -/
+lemma single (h : r a b) (ha : P a) (hb : P b) : RelatesWithinStepsOn r P a b 1 :=
+  ⟨ha, .single ⟨h, hb⟩⟩
+
+/-- Runs compose, the step bounds adding. -/
+lemma trans (h : RelatesWithinStepsOn r P a b m) (h' : RelatesWithinStepsOn r P b c n) :
+    RelatesWithinStepsOn r P a c (m + n) :=
+  ⟨h.1, h.2.trans h'.2⟩
+
+/-- A step from an element within `P`, followed by a run, is a run. -/
+lemma head (h : r a b) (ha : P a) (h' : RelatesWithinStepsOn r P b c n) :
+    RelatesWithinStepsOn r P a c (n + 1) :=
+  Nat.add_comm 1 n ▸ (single h ha h'.head_mem).trans h'
+
+/-- A run followed by a step to an element within `P` is a run. -/
+lemma tail (h : RelatesWithinStepsOn r P a b n) (h' : r b c) (hc : P c) :
+    RelatesWithinStepsOn r P a c (n + 1) :=
+  h.trans (single h' h.last_mem hc)
+
+/-- The step bound and the subset can be enlarged. -/
+lemma mono (h : RelatesWithinStepsOn r P a b m) (hn : m ≤ n) (hP : ∀ x, P x → P' x) :
+    RelatesWithinStepsOn r P' a b n :=
+  ⟨hP a h.1, RelatesWithinSteps.mono hn (h.2.map id fun _ y hxy => ⟨hxy.1, hP y hxy.2⟩)⟩
+
+/-- A homomorphism of relations that maps `P` into `Q` maps runs within `P` to runs within `Q`. -/
+lemma map {α' : Type*} {r' : α' → α' → Prop} {Q : α' → Prop} (g : α → α')
+    (hg : ∀ a b, r a b → r' (g a) (g b)) (h : RelatesWithinStepsOn r P a b n)
+    (hP : ∀ x, P x → Q (g x)) : RelatesWithinStepsOn r' Q (g a) (g b) n :=
+  ⟨hP a h.1, h.2.map g fun _ y hxy => ⟨hg _ _ hxy.1, hP y hxy.2⟩⟩
+
+/-- Without a restriction, this is `RelatesWithinSteps`. -/
+@[simp]
+lemma true_iff : RelatesWithinStepsOn r (fun _ => True) a b n ↔ RelatesWithinSteps r a b n := by
+  simp [RelatesWithinStepsOn]
+
+end RelatesWithinStepsOn
 
 /-! ## Reachability under a bound on the number of reachable elements -/
 
