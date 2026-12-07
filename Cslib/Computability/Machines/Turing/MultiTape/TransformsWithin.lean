@@ -19,10 +19,12 @@ work tape `i` within the cells `S i`. Here `Tapes` is a configuration without it
 compose through the rules of the combinators, such as `TransformsWithin.seq` and
 `TransformsWithin.extendTapes`, and the space of a transformation is counted once, from `S`.
 
+`MultiTapeTM.TransformsTapes` is the older specification of a machine, by pre- and postconditions
+on the words on its tapes and bounds on its run paths.
+
 ## Main definitions
 
 * `Turing.Tapes`: a configuration without its state.
-* `Turing.Cfg.HeadsWithin`: the work-tape heads of a configuration are within given cells.
 * `Turing.MultiTapeNTM.TransformsWithin`: a run from the initial state to a halted configuration.
 
 ## Main results
@@ -59,14 +61,18 @@ def Tapes.cfg (d : Tapes k Symbol input) (q : Option State) : Cfg k Symbol State
 def Cfg.tapes (c : Cfg k Symbol State input) : Tapes k Symbol input :=
   ⟨c.inputPos, c.workTapes, c.workTapePos, c.output⟩
 
+@[simp]
+lemma Tapes.tapes_cfg (d : Tapes k Symbol input) (q : Option State) : (d.cfg q).tapes = d :=
+  rfl
+
+@[simp]
+lemma Cfg.tapes_cfg_state (c : Cfg k Symbol State input) : c.tapes.cfg c.state = c :=
+  rfl
+
 /-- The tapes a machine starts on. -/
 @[simps -fullyApplied]
 def Tapes.init (k : ℕ) (input : List Symbol) : Tapes k Symbol input :=
   ⟨1, fun _ _ => none, fun _ => 0, []⟩
-
-/-- The head of each work tape `i` of `c` is within `S i`. -/
-def Cfg.HeadsWithin (S : Fin k → Finset ℤ) (c : Cfg k Symbol State input) : Prop :=
-  ∀ i, c.workTapePos i ∈ S i
 
 namespace MultiTapeNTM
 
@@ -79,17 +85,12 @@ def TransformsWithin (ntm : MultiTapeNTM k Symbol State) (d d' : Tapes k Symbol 
   (ntm.stepRel input).ReachesWithin {c | c.HeadsWithin S} (d.cfg (some ntm.q₀))
     (d'.cfg none) t
 
-namespace TransformsWithin
-
-variable {d d' : Tapes k Symbol input}
-
 /-- A machine never reads its output, so a transformation can start with a word already on it. -/
-lemma prependOutput (h : ntm.TransformsWithin d d' t S) (pre : List Symbol) :
-    ntm.TransformsWithin ⟨d.inputPos, d.workTapes, d.workTapePos, pre ++ d.output⟩
-      ⟨d'.inputPos, d'.workTapes, d'.workTapePos, pre ++ d'.output⟩ t S :=
+lemma TransformsWithin.prependOutput {d d' : Tapes k Symbol input}
+    (h : ntm.TransformsWithin d d' t S) (pre : List Symbol) :
+    ntm.TransformsWithin { d with output := pre ++ d.output }
+      { d' with output := pre ++ d'.output } t S :=
   h.map (ntm.prependOutputHom pre) fun _ hd => hd
-
-end TransformsWithin
 
 end MultiTapeNTM
 
@@ -103,10 +104,13 @@ theorem MultiTapeTM.computesInTimeAndSpace_iff_transformsWithin {tm : MultiTapeT
   rw [computesInTimeAndSpace_iff_exists_runPath]
   constructor
   · rintro ⟨p, hh, hl, rfl, ht, hs⟩
-    exact ⟨p.last.tapes, p.visitedByTapeHead, ⟨p, hh, Cfg.ext hl rfl rfl rfl rfl, ht,
-      fun c hc i => p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩⟩, rfl, hs⟩
-  · rintro ⟨d', S, ⟨p, hh, hl, ht, hS⟩, rfl, hs⟩
-    exact ⟨p, hh, by rw [hl]; rfl, by rw [hl]; rfl, ht,
-      (MultiTapeNTM.RunPath.space_le_sum_card p hS).trans hs⟩
+    obtain ⟨S, h, hS⟩ :=
+      MultiTapeNTM.exists_runPath_iff_reachesWithin.mp ⟨p, hh, rfl, ht, hs⟩
+    exact ⟨p.last.tapes, S,
+      (show p.last.tapes.cfg none = p.last from Cfg.ext hl.symm rfl rfl rfl rfl) ▸ h, rfl, hS⟩
+  · rintro ⟨d', S, h, rfl, hs⟩
+    obtain ⟨p, hh, hl, ht, hs⟩ :=
+      MultiTapeNTM.exists_runPath_iff_reachesWithin.mpr ⟨S, h, hs⟩
+    exact ⟨p, hh, by rw [hl]; rfl, by rw [hl]; rfl, ht, hs⟩
 
 end Turing

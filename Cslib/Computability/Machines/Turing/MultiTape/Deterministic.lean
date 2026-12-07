@@ -212,7 +212,7 @@ lemma step_iff {c c' : Cfg k Symbol State input} : tm.Step c c' ↔ tm.step c = 
 /-- `c'` follows `c` in the step relation exactly when `step c = c'`. -/
 lemma mem_stepRel_iff {c c' : Cfg k Symbol State input} :
     (c, c') ∈ tm.stepRel input ↔ tm.step c = c' :=
-  step_iff
+  MultiTapeNTM.mem_stepRel.trans step_iff
 
 /-- A running configuration takes the action selected by the transition function. -/
 lemma step_of_state {cfg : Cfg k Symbol State input} {q : State} (h : cfg.state = some q) :

@@ -56,33 +56,25 @@ lemma step_check (ws : Fin k → List Symbol) (out : List Symbol) :
       wordsCfg, Action.apply, SignType.cast, h]
 
 /-- One round of the loop. If `tm` transforms words satisfying `P` within `t` steps and `s` cells,
-then from `tm`'s initial state on such words `w` the loop has a run path of at most `t + 1` steps
-within `[-s, s]` to the words `w'` that `tm` leaves: the running steps of `tm`, and then reading
-tape `i`, which halts the loop if `w' i` is empty and otherwise starts the next round. -/
+then from `tm`'s initial state on such words `w` the loop reaches the words `w'` that `tm` leaves
+in at most `t + 1` steps with its heads within `[-s, s]`: the running steps of `tm`, and then
+reading tape `i`, which halts the loop if `w' i` is empty and otherwise starts the next round. -/
 lemma exists_round {P : (input : List Symbol) → (Fin k → List Symbol) → Prop}
     {Q : (input : List Symbol) → (Fin k → List Symbol) → (Fin k → List Symbol) →
       List Symbol → Prop} {t s : ℕ}
     (h : TransformsTapes tm P Q t s) {w : Fin k → List Symbol} (out : List Symbol)
     (hP : P input w) :
-    ∃ w' e, Q input w w' e ∧ ∃ p : (repeatUntilBlank i tm).RunPath input,
-      p.head = wordsCfg input (some (.inl tm.q₀)) w out ∧
-      p.last = wordsCfg input (if w' i = [] then none else some (.inl tm.q₀)) w' (out ++ e) ∧
-      p.length ≤ t + 1 ∧ p.InWindow s := by
+    ∃ w' e, Q input w w' e ∧ ((repeatUntilBlank i tm).stepRel input).ReachesWithin
+      {c | c.HeadsWithin fun _ => window s} (wordsCfg input (some (.inl tm.q₀)) w out)
+      (wordsCfg input (if w' i = [] then none else some (.inl tm.q₀)) w' (out ++ e)) (t + 1) := by
   obtain ⟨w', e, hQ, p, hhead, hlast, htime, hspace⟩ := h input w out hP
-  obtain ⟨q, hqhead, hqlast, hqlen, hqmem⟩ := p.exists_running (by rw [hlast]; rfl)
-  let f : (tm.runningStepRel input).Hom ((repeatUntilBlank i tm).stepRel input) :=
-    combineLeftHom (handOver_some _)
-  refine ⟨w', e, hQ, (q.map f).snoc
-    (wordsCfg input (if w' i = [] then none else some (.inl tm.q₀)) w' (out ++ e))
-    (by simp [f, hqlast, hlast, step_check]),
-    by simp [f, hqhead, hhead], by simp, by simp [MultiTapeNTM.RunPath.time] at htime ⊢; lia, ?_⟩
   -- the heads of `tm` stay within `[-s, s]`, and reading tape `i` moves none of them
   have hwin := MultiTapeNTM.RunPath.inWindow_of_space_le (p := p) (by simp [hhead]) hspace
-  intro c hc
-  rcases RelSeries.mem_snoc.mp hc with hc | rfl
-  · obtain ⟨c₀, hc₀, rfl⟩ := RelSeries.exists_of_mem_map hc
-    exact hwin c₀ (hqmem c₀ hc₀)
-  · simp [mem_window]
+  have hp : (tm.stepRel input).ReachesWithin {c | c.HeadsWithin fun _ => window s} _ _ t :=
+    ⟨p, hhead, hlast, htime, hwin⟩
+  refine ⟨w', e, hQ, ((MultiTapeNTM.reachesWithin_runningStepRel hp rfl).map
+    (combineLeftHom (handOver_some _)) fun _ h => h).tail ?_ fun _ => by simp [mem_window]⟩
+  simp [step_check]
 
 end RepeatUntilBlank
 
@@ -108,32 +100,31 @@ public theorem transformsTapes_repeatUntilBlank (i : Fin k) {tm : MultiTapeTM k 
   rw [show (repeatUntilBlank i tm).q₀ = .inl tm.q₀ from rfl]
   set start := wordsCfg (State := State ⊕ Unit) input (some (.inl tm.q₀)) ws out
     with hstart
-  -- after `n ≤ rounds` rounds, the loop has a run path of at most `n * (t + 1)` steps within
-  -- `[-s, s]` back to `tm`'s initial state, with `P n` holding
-  have hrec : ∀ n ≤ rounds, ∃ (p : (repeatUntilBlank i tm).RunPath input)
-      (wsn : Fin k → List Symbol) (acc : List Symbol), p.head = start ∧
-      p.last = wordsCfg input (some (.inl tm.q₀)) wsn (out ++ acc) ∧ p.length ≤ n * (t + 1) ∧
-      p.InWindow s ∧ P n input wsn acc := by
+  -- after `n ≤ rounds` rounds, the loop is back in `tm`'s initial state within `n * (t + 1)`
+  -- steps, with its heads within `[-s, s]` and `P n` holding
+  have hrec : ∀ n ≤ rounds, ∃ (wsn : Fin k → List Symbol) (acc : List Symbol),
+      ((repeatUntilBlank i tm).stepRel input).ReachesWithin
+        {c | c.HeadsWithin fun _ => window s} start
+        (wordsCfg input (some (.inl tm.q₀)) wsn (out ++ acc)) (n * (t + 1)) ∧
+      P n input wsn acc := by
     intro n hn
     induction n with
     | zero =>
-      exact ⟨.singleton _ start, ws, [], rfl, by simp [hstart], by simp,
-        fun _ ⟨_, h⟩ _ => h ▸ by simp [RelSeries.singleton, hstart, mem_window], hP0⟩
+      refine ⟨ws, [], ?_, hP0⟩
+      rw [List.append_nil]
+      exact (SetRel.ReachesWithin.refl fun _ => by simp [hstart, mem_window]).mono
+        (Nat.zero_le _) subset_rfl
     | succ n ih =>
-      obtain ⟨p, wsn, acc, hhead, hlast, hlen, hwin, hPn⟩ := ih (by lia)
-      obtain ⟨wsn', e, hQ, q, hqhead, hqlast, hqlen, hqwin⟩ :=
-        exists_round (hround n (by lia) acc) (out ++ acc) hPn
-      rw [ite_eq_right hQ.2, List.append_assoc] at hqlast
-      exact ⟨p.smash q (hlast.trans hqhead.symm), wsn', acc ++ e, by simp [hhead], by simp [hqlast],
-        by simp; lia, hwin.smash hqwin, hQ.1⟩
+      obtain ⟨wsn, acc, hp, hPn⟩ := ih (by lia)
+      obtain ⟨wsn', e, hQ, hq⟩ := exists_round (hround n (by lia) acc) (out ++ acc) hPn
+      rw [ite_eq_right hQ.2, List.append_assoc] at hq
+      exact ⟨wsn', acc ++ e, (hp.trans hq).mono (by lia) subset_rfl, hQ.1⟩
   -- the last round halts the loop
-  obtain ⟨p, wsLast, acc, hhead, hlast, hlen, hwin, hPlast⟩ := hrec rounds le_rfl
-  obtain ⟨ws', e, hQ, q, hqhead, hqlast, hqlen, hqwin⟩ :=
-    exists_round (hstop acc) (out ++ acc) hPlast
-  rw [ite_eq_left hQ.2, List.append_assoc] at hqlast
-  -- the joined path runs the loop from `start` to its halting configuration
-  exact ⟨ws', acc ++ e, hQ.1, p.smash q (hlast.trans hqhead.symm), by simp [hhead],
-    by simp [hqlast], by simp [MultiTapeNTM.RunPath.time]; lia,
-    (hwin.smash hqwin).space_le.trans (by lia)⟩
+  obtain ⟨wsLast, acc, hp, hPlast⟩ := hrec rounds le_rfl
+  obtain ⟨ws', e, hQ, hq⟩ := exists_round (hstop acc) (out ++ acc) hPlast
+  rw [ite_eq_left hQ.2, List.append_assoc] at hq
+  obtain ⟨p, hh, hl, ht, hwin⟩ := SetRel.reachesWithin_iff_exists_relSeries.mp (hp.trans hq)
+  exact ⟨ws', acc ++ e, hQ.1, p, hh, hl, by simp [MultiTapeNTM.RunPath.time]; lia,
+    (MultiTapeNTM.RunPath.InWindow.space_le hwin).trans (by lia)⟩
 
 end Turing.MultiTapeTM

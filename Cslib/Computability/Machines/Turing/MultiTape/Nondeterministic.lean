@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Foundations.Order.RelSeries
+public import Cslib.Foundations.Order.ReachesWithin
 public import Cslib.Computability.Machines.Turing.MultiTape.Configuration
 
 /-!
@@ -100,6 +100,11 @@ abbrev stepRel (ntm : MultiTapeNTM k Symbol State) (input : List Symbol) :
     SetRel (Cfg k Symbol State input) (Cfg k Symbol State input) :=
   {(c, c') | ntm.Step c c'}
 
+/-- `c'` follows `c` in the step relation exactly when `c` steps to `c'`. -/
+lemma mem_stepRel {c c' : Cfg k Symbol State input} :
+    (c, c') ∈ ntm.stepRel input ↔ ntm.Step c c' :=
+  Iff.rfl
+
 /-- The steps of `ntm` from running configurations: the steps within a run until it halts. -/
 abbrev runningStepRel (ntm : MultiTapeNTM k Symbol State) (input : List Symbol) :
     SetRel (Cfg k Symbol State input) (Cfg k Symbol State input) :=
@@ -164,9 +169,10 @@ lemma reachesWithin_runningStepRel {s : Set (Cfg k Symbol State input)}
     {c c' : Cfg k Symbol State input} {t : ℕ}
     (h : (ntm.stepRel input).ReachesWithin s c c' t) (hc' : c'.Halted) :
     (ntm.runningStepRel input).ReachesWithin s c c' t :=
-  let ⟨p, hh, hl, ht, hp⟩ := h
+  let ⟨p, hh, hl, ht, hp⟩ := SetRel.reachesWithin_iff_exists_relSeries.mp h
   let ⟨q, hqh, hql, hqt, hq⟩ := RunPath.exists_running p (hl ▸ hc')
-  ⟨q, hqh.trans hh, hql.trans hl, hqt.trans ht, fun d hd => hp d (hq d hd)⟩
+  SetRel.reachesWithin_iff_exists_relSeries.mpr
+    ⟨q, hqh.trans hh, hql.trans hl, hqt.trans ht, fun d hd => hp d (hq d hd)⟩
 
 /-- A run path starting at the initial configuration for `input`. -/
 structure ComputationPath (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)

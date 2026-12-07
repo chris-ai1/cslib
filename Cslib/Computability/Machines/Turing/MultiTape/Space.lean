@@ -17,8 +17,11 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Nondeterministic
 Defines the space used by a run path of a multi-tape Turing machine. Space usage counts the
 positions visited by each work-tape head along the path and sums over the tapes.
 
-`MultiTapeNTM.RunPath.InWindow` says that every head of a run path stays within the window
-`[-s, s]`, which bounds the space of the path.
+`Cfg.HeadsWithin S` says that the head of each work tape `i` of a configuration is within the cells
+`S i`; a run path whose configurations all satisfy it uses at most `∑ i, (S i).card` cells.
+`MultiTapeNTM.exists_runPath_iff_reachesWithin` restates this for
+`SetRel.ReachesWithin`. `MultiTapeNTM.RunPath.InWindow` says that every head of a run path
+stays within the window `[-s, s]`, which bounds the space of the path.
 
 `MultiTapeNTM.RunPath.space_map_le` bounds the space of a run path mapped by `RunPath.map` through
 the head positions of the original path.
@@ -62,6 +65,17 @@ lemma mem_window {s : ℕ} {z : ℤ} : z ∈ window s ↔ z.natAbs ≤ s := by
 lemma card_window (s : ℕ) : (window s).card = 2 * s + 1 := by
   grind [Int.card_Icc]
 
+/-- The head of each work tape `i` of `c` is within the cells `S i`. -/
+def Cfg.HeadsWithin {k : ℕ} {Symbol State : Type*} {input : List Symbol} (S : Fin k → Finset ℤ)
+    (c : Cfg k Symbol State input) : Prop :=
+  ∀ i, c.workTapePos i ∈ S i
+
+@[simp]
+lemma Cfg.headsWithin_iff {k : ℕ} {Symbol State : Type*} {input : List Symbol}
+    {S : Fin k → Finset ℤ} {c : Cfg k Symbol State input} :
+    c.HeadsWithin S ↔ ∀ i, c.workTapePos i ∈ S i :=
+  Iff.rfl
+
 end Turing
 
 namespace Turing.MultiTapeNTM
@@ -90,7 +104,7 @@ lemma spaceUsedByTape_le_card (p : ntm.RunPath input) {i : Fin k} {S : Finset �
 /-- Sets containing every position of the heads along a path bound its space by their total
 size. -/
 lemma space_le_sum_card (p : ntm.RunPath input) {S : Fin k → Finset ℤ}
-    (h : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ S i) : p.space ≤ ∑ i, (S i).card :=
+    (h : ∀ c ∈ p, c.HeadsWithin S) : p.space ≤ ∑ i, (S i).card :=
   Finset.sum_le_sum fun i _ => p.spaceUsedByTape_le_card fun c hc => h c hc i
 
 /-- A path whose configurations all lie on another path visits no more cells. -/
@@ -122,17 +136,12 @@ lemma visitedByTapeHead_snoc (p : ntm.RunPath input) (c : Cfg k Symbol State inp
 
 /-- Every head stays within the window `[-s, s]` along the path. -/
 def InWindow (p : ntm.RunPath input) (s : ℕ) : Prop :=
-  ∀ c ∈ p, ∀ i, c.workTapePos i ∈ window s
+  ∀ c ∈ p, c.HeadsWithin fun _ => window s
 
 /-- A path whose heads stay within `[-s, s]` visits at most `2 * s + 1` cells on each tape. -/
 lemma InWindow.space_le {p : ntm.RunPath input} {s : ℕ} (h : p.InWindow s) :
     p.space ≤ k * (2 * s + 1) := by
   simpa using p.space_le_sum_card h
-
-/-- Joining two paths whose heads stay within `[-s, s]` keeps them there. -/
-lemma InWindow.smash {p q : ntm.RunPath input} {h : p.last = q.head} {s : ℕ}
-    (hp : p.InWindow s) (hq : q.InWindow s) : InWindow (p.smash q h) s :=
-  fun _ hc => (RelSeries.mem_or_mem_of_mem_smash hc).elim (hp _) (hq _)
 
 /-! ### Mapped paths -/
 
@@ -159,6 +168,19 @@ lemma space_map_le (p : ntm.RunPath input) (f : (ntm.stepRel input).Hom (ntm'.st
     hn ▸ hwindow (p n) ⟨n, rfl⟩ l (by simpa using hl)
 
 end RunPath
+
+/-- A run path from `c` to `c'` of length at most `t` and space at most `s` exists exactly when
+`c'` is reachable from `c` in at most `t` steps with the heads within cells `S` of total size at
+most `s`. -/
+lemma exists_runPath_iff_reachesWithin {c c' : Cfg k Symbol State input} {t s : ℕ} :
+    (∃ p : ntm.RunPath input, p.head = c ∧ p.last = c' ∧ p.length ≤ t ∧ p.space ≤ s) ↔
+      ∃ S : Fin k → Finset ℤ,
+        (ntm.stepRel input).ReachesWithin {c | c.HeadsWithin S} c c' t ∧
+        ∑ i, (S i).card ≤ s :=
+  ⟨fun ⟨p, hh, hl, ht, hs⟩ => ⟨p.visitedByTapeHead, ⟨p, hh, hl, ht,
+      fun c hc _ => p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩⟩, hs⟩,
+    fun ⟨_, ⟨p, hh, hl, ht, hS⟩, hs⟩ =>
+      ⟨p, hh, hl, ht, (RunPath.space_le_sum_card p hS).trans hs⟩⟩
 
 /-- The number of positions visited by the head of work tape `i` along a computation path. -/
 def ComputationPath.spaceUsedByTape (p : ntm.ComputationPath input) (i : Fin k) : ℕ :=
