@@ -7,7 +7,6 @@ Authors: Christian Reitwiessner, Aviv Bar Natan
 module
 
 public import Cslib.Init
-public import Cslib.Foundations.Relation.RelatesInSteps
 public import Mathlib.Order.RelSeries
 
 /-!
@@ -17,8 +16,7 @@ Membership lemmas for `RelSeries.map` and `RelSeries.smash`, and reachability wi
 
 `SetRel.RelatesWithinStepsOn r s a b n` says that `b` is reachable from `a` in at most `n` steps of
 `r` within the subgraph induced by `s`: there is a relation series of `r` from `a` to `b` of length
-at most `n` all of whose members lie in `s`. In particular `a` and `b` lie in `s`. Forgetting `s`,
-this is `Relation.RelatesWithinSteps`.
+at most `n` all of whose members lie in `s`. In particular `a` and `b` lie in `s`.
 
 ## Main definitions
 
@@ -30,10 +28,8 @@ this is `Relation.RelatesWithinSteps`.
   joined series.
 * `SetRel.RelatesWithinStepsOn.trans`: reachability within `s` is transitive, the step bounds
   adding.
-* `SetRel.RelatesWithinStepsOn.map`: a homomorphism of relations that maps `s` to `t` preserves
+* `SetRel.RelatesWithinStepsOn.map`: a homomorphism of relations that maps `s` to `u` preserves
   reachability within them.
-* `SetRel.relatesWithinStepsOn_univ`: within the whole type, this is
-  `Relation.RelatesWithinSteps`.
 -/
 
 @[expose] public section
@@ -130,33 +126,6 @@ lemma zero_iff : r.RelatesWithinStepsOn s a b 0 ↔ a = b ∧ a ∈ s := by
   exact ⟨RelSeries.subsingleton_of_length_eq_zero (by lia) p.head_mem p.last_mem,
     hs _ p.head_mem⟩
 
-/-- Forgetting the subset, `b` is reachable from `a` in at most `n` steps. -/
-lemma relatesWithinSteps (h : r.RelatesWithinStepsOn s a b n) :
-    Relation.RelatesWithinSteps (· ~[r] ·) a b n := by
-  obtain ⟨p, rfl, rfl, hn, -⟩ := h
-  refine ⟨p.length, hn, ?_⟩
-  clear hn
-  induction p using RelSeries.inductionOn' with
-  | singleton x => exact .refl x
-  | snoc p x hx ih => simpa using Relation.RelatesInSteps.tail _ _ _ _ ih hx
-
-/-- Forgetting the subset and the bound, `b` is reachable from `a`. -/
-lemma reflTransGen (h : r.RelatesWithinStepsOn s a b n) : Relation.ReflTransGen (· ~[r] ·) a b :=
-  let ⟨_, _, h⟩ := h.relatesWithinSteps
-  h.reflTransGen
-
 end RelatesWithinStepsOn
-
-/-- Within the whole type, reachability within a subset is `Relation.RelatesWithinSteps`. -/
-@[simp]
-theorem relatesWithinStepsOn_univ {a b : α} {n : ℕ} :
-    r.RelatesWithinStepsOn Set.univ a b n ↔ Relation.RelatesWithinSteps (· ~[r] ·) a b n := by
-  refine ⟨RelatesWithinStepsOn.relatesWithinSteps, ?_⟩
-  rintro ⟨m, hm, h⟩
-  refine RelatesWithinStepsOn.mono ?_ hm subset_rfl
-  clear hm
-  induction h with
-  | refl => exact .refl trivial
-  | tail _ _ _ _ hxy ih => exact ih.tail hxy trivial
 
 end SetRel
