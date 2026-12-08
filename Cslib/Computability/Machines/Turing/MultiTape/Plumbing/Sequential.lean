@@ -80,8 +80,8 @@ theorem exists_runPath_seq {p₀ : tm₀.RunPath input} (h₀ : p₀.last.Halted
   have hv : ∀ i, p.visitedByTapeHead i ⊆ p₀.visitedByTapeHead i ∪ p₁.visitedByTapeHead i := by
     intro i z hz
     obtain ⟨c, hc, rfl⟩ := p.mem_visitedByTapeHead.mp hz
-    rcases RelSeries.mem_or_mem_of_mem_smash hc with hc | hc <;>
-      obtain ⟨c', hc', rfl⟩ := RelSeries.exists_of_mem_map hc
+    rcases RelSeries.mem_smash.mp hc with hc | hc <;>
+      obtain ⟨c', hc', rfl⟩ := RelSeries.mem_map.mp hc
     · exact Finset.mem_union_left _ (p₀.mem_visitedByTapeHead.mpr ⟨c', hmem₀ c' hc', rfl⟩)
     · exact Finset.mem_union_right _ (p₁.mem_visitedByTapeHead.mpr ⟨c', hc', rfl⟩)
   exact ⟨p, by simp [p, hh₀], by simp [p], by simp [p]; lia,
