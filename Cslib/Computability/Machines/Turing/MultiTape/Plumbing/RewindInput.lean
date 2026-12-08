@@ -78,9 +78,9 @@ lemma step_eq {c : Cfg 0 Symbol RewindState input} {q : RewindState} (hc : c.sta
 
 /-- From `walk` at position `j ≤ input.length` the machine halts with the input head at position `1`
 after `j + 1` steps. -/
-lemma relatesWithinStepsOn_walk {S : Fin 0 → Finset ℤ} {j : ℕ} (p : Fin (input.length + 2))
+lemma reachesWithin_walk {S : Fin 0 → Finset ℤ} {j : ℕ} (p : Fin (input.length + 2))
     (hj : p.val = j) (hp : j ≤ input.length) :
-    ((rewindInput Symbol).stepRel input).RelatesWithinStepsOn {c | c.HeadsWithin S}
+    ((rewindInput Symbol).stepRel input).ReachesWithin {c | c.HeadsWithin S}
       ⟨some .walk, p, tapes, heads, out⟩ ⟨none, 1, tapes, heads, out⟩ (j + 1) := by
   induction j generalizing p with
   | zero =>
@@ -106,7 +106,7 @@ public theorem transformsWithin_rewindInput {k : ℕ} (d : Tapes k Symbol input)
     ((rewindInput Symbol).extendTapes (noTapes k)).TransformsWithin d
       ⟨1, d.workTapes, d.workTapePos, d.output⟩ (d.inputPos.val - 1 + 2) S := by
   refine .extendTapes (noTapes k) (.head (mem_stepRel_iff.mpr ?_) nofun <|
-    Rewind.relatesWithinStepsOn_walk (moveInputPos d.inputPos .neg) (by grind [SignType.cast])
+    Rewind.reachesWithin_walk (moveInputPos d.inputPos .neg) (by grind [SignType.cast])
       (by omega))
     (fun _ _ => ⟨rfl, rfl⟩) fun l _ => hS l
   rw [Rewind.step_eq rfl]

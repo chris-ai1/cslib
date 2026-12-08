@@ -160,10 +160,10 @@ end RunPath
 
 /-- A run within `s` that ends in a halted configuration takes only running steps: cut it at its
 first halted configuration. -/
-lemma relatesWithinStepsOn_runningStepRel {s : Set (Cfg k Symbol State input)}
+lemma reachesWithin_runningStepRel {s : Set (Cfg k Symbol State input)}
     {c c' : Cfg k Symbol State input} {t : ℕ}
-    (h : (ntm.stepRel input).RelatesWithinStepsOn s c c' t) (hc' : c'.Halted) :
-    (ntm.runningStepRel input).RelatesWithinStepsOn s c c' t :=
+    (h : (ntm.stepRel input).ReachesWithin s c c' t) (hc' : c'.Halted) :
+    (ntm.runningStepRel input).ReachesWithin s c c' t :=
   let ⟨p, hh, hl, ht, hp⟩ := h
   let ⟨q, hqh, hql, hqt, hq⟩ := RunPath.exists_running p (hl ▸ hc')
   ⟨q, hqh.trans hh, hql.trans hl, hqt.trans ht, fun d hd => hp d (hq d hd)⟩

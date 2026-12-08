@@ -14,7 +14,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 `MultiTapeNTM.TransformsWithin ntm d d' t S` says that `ntm` runs from its initial state on the
 tapes `d` to a halted configuration on the tapes `d'` in at most `t` steps, with the head of each
 work tape `i` within the cells `S i`. Here `Tapes` is a configuration without its state. It is
-`SetRel.RelatesWithinStepsOn` for the steps of `ntm` and the configurations satisfying
+`SetRel.ReachesWithin` for the steps of `ntm` and the configurations satisfying
 `Cfg.HeadsWithin S`, so its lemmas such as `mono` and `map` apply directly. Transformations
 compose through the rules of the combinators, such as `TransformsWithin.seq` and
 `TransformsWithin.extendTapes`, and the space of a transformation is counted once, from `S`.
@@ -76,7 +76,7 @@ variable {ntm : MultiTapeNTM k Symbol State} {t : ℕ} {S : Fin k → Finset ℤ
 halted configuration on `d'` in at most `t` steps, with its heads within `S`. -/
 def TransformsWithin (ntm : MultiTapeNTM k Symbol State) (d d' : Tapes k Symbol input) (t : ℕ)
     (S : Fin k → Finset ℤ) : Prop :=
-  (ntm.stepRel input).RelatesWithinStepsOn {c | c.HeadsWithin S} (d.cfg (some ntm.q₀))
+  (ntm.stepRel input).ReachesWithin {c | c.HeadsWithin S} (d.cfg (some ntm.q₀))
     (d'.cfg none) t
 
 namespace TransformsWithin
