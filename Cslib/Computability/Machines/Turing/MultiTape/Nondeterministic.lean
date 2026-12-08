@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Mathlib.Order.RelSeries
+public import Cslib.Foundations.Order.RelSeries
 public import Cslib.Computability.Machines.Turing.MultiTape.Configuration
 
 /-!
@@ -53,25 +53,6 @@ requires every path of at least `t` steps to end in a halted configuration.
 -/
 
 @[expose] public section
-
-namespace RelSeries
-
-variable {α β : Type*} {r : SetRel α α} {s : SetRel β β}
-
-/-- A member of a mapped series is the image of a member. -/
-lemma exists_of_mem_map {p : RelSeries r} {f : r.Hom s} {b : β} (hb : b ∈ p.map f) :
-    ∃ a ∈ p, f a = b :=
-  let ⟨i, hi⟩ := hb
-  ⟨p i, ⟨i, rfl⟩, hi⟩
-
-/-- A member of two joined series lies on one of them. -/
-lemma mem_or_mem_of_mem_smash {p q : RelSeries r} {h : p.last = q.head} {a : α}
-    (ha : a ∈ p.smash q h) : a ∈ p ∨ a ∈ q := by
-  obtain ⟨j, rfl⟩ := ha
-  refine Fin.addCases (m := p.length) (n := q.length + 1) (fun j => .inl ⟨j.castSucc, ?_⟩)
-    (fun j => .inr ⟨j, ?_⟩) j <;> simp [smash]
-
-end RelSeries
 
 namespace Turing
 
@@ -176,6 +157,16 @@ lemma exists_running (p : ntm.RunPath input) (h : p.last.Halted) :
     (p.last_eq_of_halted _ hhalt).symm, Nat.lt_succ_iff.mp hn, fun _ ⟨i, hi⟩ => ⟨_, hi⟩⟩
 
 end RunPath
+
+/-- A run within `s` that ends in a halted configuration takes only running steps: cut it at its
+first halted configuration. -/
+lemma reachesWithin_runningStepRel {s : Set (Cfg k Symbol State input)}
+    {c c' : Cfg k Symbol State input} {t : ℕ}
+    (h : (ntm.stepRel input).ReachesWithin s c c' t) (hc' : c'.Halted) :
+    (ntm.runningStepRel input).ReachesWithin s c c' t :=
+  let ⟨p, hh, hl, ht, hp⟩ := h
+  let ⟨q, hqh, hql, hqt, hq⟩ := RunPath.exists_running p (hl ▸ hc')
+  ⟨q, hqh.trans hh, hql.trans hl, hqt.trans ht, fun d hd => hp d (hq d hd)⟩
 
 /-- A run path starting at the initial configuration for `input`. -/
 structure ComputationPath (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)

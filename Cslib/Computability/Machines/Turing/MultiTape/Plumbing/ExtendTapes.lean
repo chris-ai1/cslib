@@ -8,7 +8,7 @@ module
 
 public import Mathlib.Data.Fintype.Inv
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
-public import Cslib.Computability.Machines.Turing.MultiTape.RunsWithin
+public import Cslib.Computability.Machines.Turing.MultiTape.TransformsWithin
 
 /-!
 # Extending a machine with additional work tapes
@@ -193,8 +193,8 @@ public theorem MultiTapeNTM.TransformsWithin.extendTapes {tm : MultiTapeTM k Sym
     (hD : ∀ l ∉ Set.range e, D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
     (hT : ∀ l ∉ Set.range e, D.workTapePos l ∈ T l) :
     (tm.extendTapes e).TransformsWithin D D' t T := by
-  have h' := h.map (embedHom tm e D.workTapes D.workTapePos) (S' := T) fun _ hc l =>
-    (em (l ∈ Set.range e)).elim (fun ⟨j, hj⟩ => hj ▸ by simpa using hc j)
+  have h' := h.map (embedHom tm e D.workTapes D.workTapePos) (u := {c | Cfg.HeadsWithin T c})
+    fun _ hc l => (em (l ∈ Set.range e)).elim (fun ⟨j, hj⟩ => hj ▸ by simpa using hc j)
       fun hl => by simpa [hl] using hT l hl
   rwa [embedHom_apply, embedHom_apply, embed_restrict e D' _ hD,
     embed_restrict e D _ fun _ _ => ⟨rfl, rfl⟩] at h'
