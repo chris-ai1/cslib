@@ -8,6 +8,7 @@ module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.WordsCfg
 public import Cslib.Computability.Machines.Turing.MultiTape.TapeLemmas
+public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithin
 
 /-!
 # Machines as transformers of tape words
@@ -40,6 +41,8 @@ compose: along a sequence the emitted words concatenate.
 
 ## Main results
 
+* `Turing.MultiTapeTM.transformsTapes_iff_transformsWithin`: a specification is a family of
+  `TransformsWithin` statements, one for each precondition.
 * `Turing.MultiTapeTM.TransformsTapes.imp`: strengthen the precondition, weaken the postcondition
   and raise the bounds.
 * `Turing.MultiTapeTM.transformsTapes_iff_nil_output`: the generality in the ambient output is
@@ -72,6 +75,20 @@ def TransformsTapes (tm : MultiTapeTM k Symbol State)
     ∃ ws' emitted, Q input ws ws' emitted ∧ ∃ p : tm.RunPath input,
       p.head = wordsCfg input (some tm.q₀) ws out ∧
       p.last = wordsCfg input none ws' (out ++ emitted) ∧ p.time ≤ t ∧ p.space ≤ s
+
+/-- A `TransformsTapes` statement is a family of transformations: for every precondition, `tm`
+transforms the tapes holding the words into the tapes holding the words of the postcondition, within
+at most `s` cells. -/
+theorem transformsTapes_iff_transformsWithin {tm : MultiTapeTM k Symbol State}
+    {P : (input : List Symbol) → (Fin k → List Symbol) → Prop}
+    {Q : (input : List Symbol) → (Fin k → List Symbol) → (Fin k → List Symbol) →
+      List Symbol → Prop} {t s : ℕ} :
+    TransformsTapes tm P Q t s ↔ ∀ input ws out, P input ws → ∃ ws' emitted,
+      Q input ws ws' emitted ∧ ∃ S, tm.TransformsWithin (wordsTapes input ws out)
+        (wordsTapes input ws' (out ++ emitted)) t S ∧ ∑ i, (S i).card ≤ s :=
+  forall₄_congr fun input ws out _ => exists₂_congr fun ws' emitted => and_congr_right fun _ =>
+    exists_runPath_iff_transformsWithin (tm := tm) (t := t) (d := wordsTapes input ws out)
+      (d' := wordsTapes input ws' (out ++ emitted))
 
 /-- A `TransformsTapes` statement can be read with a stronger precondition, a weaker postcondition
 and larger bounds. -/
