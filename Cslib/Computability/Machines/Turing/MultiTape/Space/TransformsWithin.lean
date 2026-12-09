@@ -83,16 +83,10 @@ theorem computesInTimeAndSpace_iff_transformsWithin {output : List Symbol} {t s 
     exact ⟨p.last.tapes, p.visitedByTapeHead,
       ⟨p.restrict fun c hc i => p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩, hh,
         Cfg.ext hl rfl rfl rfl rfl, ht⟩, rfl, hs⟩
-  · rintro ⟨d', S, ⟨q, hh, hl, ht⟩, rfl, hs⟩
-    have hq : q.length ≠ 0 := fun h0 => by
-      simpa [hh, hl] using congrArg Cfg.state
-        (RelSeries.subsingleton_of_length_eq_zero h0 q.head_mem q.last_mem)
-    let p : tm.RunPath input := q.map ⟨id, fun h => h.1⟩
-    have hpl : p.last = d'.cfg none := hl
-    refine ⟨p, hh, by rw [hpl]; rfl, by rw [hpl]; rfl, ht,
-      (p.space_le_sum_card fun c hc => ?_).trans hs⟩
-    obtain ⟨c, hc, rfl⟩ := RelSeries.exists_of_mem_map hc
-    exact q.mem_of_inter_prod hq hc
+  · rintro ⟨d', S, h, rfl, hs⟩
+    obtain ⟨(p : tm.RunPath input), hh, hl, ht, hp⟩ :=
+      SetRel.ReachesWithin.exists_of_inter_prod h h.head_mem
+    exact ⟨p, hh, by rw [hl]; rfl, by rw [hl]; rfl, ht, (p.space_le_sum_card hp).trans hs⟩
 
 end MultiTapeTM
 

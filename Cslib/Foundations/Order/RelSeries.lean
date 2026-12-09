@@ -186,6 +186,21 @@ lemma last_mem_of_ne (h : (r ∩ s ×ˢ s).ReachesWithin a b n) (hab : a ≠ b) 
   hl ▸ p.mem_of_inter_prod (fun h0 => hab (hh ▸ hl ▸
     RelSeries.subsingleton_of_length_eq_zero h0 p.head_mem p.last_mem)) p.last_mem
 
+/-- A run in the restriction to `s` that starts in `s` is a series of `r` through `s`. -/
+lemma exists_of_inter_prod (h : (r ∩ s ×ˢ s).ReachesWithin a b n) (ha : a ∈ s) :
+    ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ n ∧ ∀ x ∈ p, x ∈ s := by
+  obtain ⟨q, rfl, rfl, hn⟩ := h
+  refine ⟨q.map ⟨id, fun h => h.1⟩, rfl, rfl, hn, fun x hx => ?_⟩
+  obtain ⟨x, hx, rfl⟩ := RelSeries.exists_of_mem_map hx
+  by_cases h0 : q.length = 0
+  · exact RelSeries.subsingleton_of_length_eq_zero h0 q.head_mem hx ▸ ha
+  · exact q.mem_of_inter_prod h0 hx
+
+/-- A series of `r` through `s` is a run in the restriction to `s`. -/
+lemma of_forall_mem (p : RelSeries r) (hp : ∀ x ∈ p, x ∈ s) :
+    (r ∩ s ×ˢ s).ReachesWithin p.head p.last p.length :=
+  ⟨p.restrict hp, rfl, rfl, le_rfl⟩
+
 end ReachesWithin
 
 end SetRel
