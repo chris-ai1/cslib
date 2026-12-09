@@ -15,9 +15,9 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 on the tapes `d` to a halted configuration on the tapes `d'`, with the head of each work tape `i`
 within the cells `S i`, where `Tapes` is a configuration without its state. It is reachability in
 at most `t` steps (`SetRel.ReachesWithin`) of the step relation restricted to the configurations
-with their heads in `S` (`MultiTapeNTM.stepRelIn`). The space of a run is counted once, from
-`S`. The combinators come with a rule for it, such as `TransformsWithin.seq` and
-`TransformsWithin.extendTapes`.
+with their heads in `S` (`MultiTapeNTM.stepRelIn` of `MultiTapeNTM.inCells S`). The space of a
+run is counted once, from `S`. The combinators come with a rule for it, such as
+`TransformsWithin.seq` and `TransformsWithin.extendTapes`.
 
 ## Main definitions
 
@@ -43,7 +43,7 @@ variable {tm : MultiTapeTM k Symbol State} {t t' : ℕ} {S : Fin k → Finset �
 halted configuration on `d'` in at most `t` steps, with its heads within `S`. -/
 def TransformsWithin (tm : MultiTapeTM k Symbol State) (d d' : Tapes k Symbol input) (t : ℕ)
     (S : Fin k → Finset ℤ) : Prop :=
-  (tm.stepRelIn input S).ReachesWithin (d.cfg (some tm.q₀)) (d'.cfg none) t
+  (tm.stepRelIn input (MultiTapeNTM.inCells S)).ReachesWithin (d.cfg (some tm.q₀)) (d'.cfg none) t
 
 namespace TransformsWithin
 
@@ -60,8 +60,8 @@ lemma last_mem (h : tm.TransformsWithin d d' t S) : ∀ i, d'.workTapePos i ∈ 
 /-- The time bound and the cells of a transformation can be increased. -/
 lemma mono {S' : Fin k → Finset ℤ} (h : tm.TransformsWithin d d' t S) (ht : t ≤ t')
     (hS : ∀ i, S i ⊆ S' i) : tm.TransformsWithin d d' t' S' :=
-  (SetRel.ReachesWithin.mono_rel (r₁ := tm.stepRelIn input S') h fun _ ⟨h, ha, hb⟩ =>
-    ⟨h, fun i => hS i (ha i), fun i => hS i (hb i)⟩).mono ht
+  (SetRel.ReachesWithin.mono_rel (r₁ := tm.stepRelIn input (MultiTapeNTM.inCells S')) h
+    fun _ ⟨h, ha, hb⟩ => ⟨h, fun i => hS i (ha i), fun i => hS i (hb i)⟩).mono ht
 
 /-- A machine never reads its output, so a transformation can start with a word already on it. -/
 lemma prependOutput (h : tm.TransformsWithin d d' t S) (pre : List Symbol) :

@@ -189,7 +189,7 @@ public theorem TransformsWithin.extendTapes {tm : MultiTapeTM k Symbol State}
     (hD : ∀ l ∉ Set.range e, D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
     (hT : ∀ l ∉ Set.range e, D.workTapePos l ∈ T l) :
     (tm.extendTapes e).TransformsWithin D D' t T := by
-  have h' : ((tm.extendTapes e).stepRelIn input T).ReachesWithin
+  have h' : ((tm.extendTapes e).stepRelIn input (MultiTapeNTM.inCells T)).ReachesWithin
       (embedHom tm e D.workTapes D.workTapePos ((D.restrict e).cfg (some tm.q₀)))
       (embedHom tm e D.workTapes D.workTapePos ((D'.restrict e).cfg none)) t :=
     SetRel.ReachesWithin.map ((embedHom tm e D.workTapes D.workTapePos).restrict

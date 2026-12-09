@@ -38,8 +38,8 @@ requires every path of at least `t` steps to end in a halted configuration.
 * `MultiTapeNTM`: the machine, an initial state and a transition relation
 * `Step`: the one-step relation on configurations
 * `RunPath`: finite relation series of steps
-* `inCells`, `stepRelIn`: the configurations with their work heads in given cells, and the steps
-  between them
+* `stepRelIn`: the steps between configurations in a given set, such as `inCells`, the
+  configurations with their work heads in given cells
 * `ComputationPath`: a run path starting at the initial configuration
 * `Adapter`, `Follows`: a machine follows another when it performs each of its transitions,
   reading and acting through an adapter
@@ -146,11 +146,12 @@ end RunPath
 abbrev inCells (S : Fin k → Finset ℤ) : Set (Cfg k Symbol State input) :=
   {c | ∀ i, c.workTapePos i ∈ S i}
 
-/-- The steps of `ntm` between configurations whose work heads lie in the cells `S`: the step
-relation, restricted to `inCells S`. -/
+/-- The steps of `ntm` between configurations in `C`: the step relation, restricted to `C`. With
+`C = inCells S`, these are the steps with the work heads in the cells `S`. -/
 abbrev stepRelIn (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)
-    (S : Fin k → Finset ℤ) : SetRel (Cfg k Symbol State input) (Cfg k Symbol State input) :=
-  ntm.stepRel input ∩ inCells S ×ˢ inCells S
+    (C : Set (Cfg k Symbol State input)) :
+    SetRel (Cfg k Symbol State input) (Cfg k Symbol State input) :=
+  ntm.stepRel input ∩ C ×ˢ C
 
 /-- A run path starting at the initial configuration for `input`. -/
 structure ComputationPath (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)

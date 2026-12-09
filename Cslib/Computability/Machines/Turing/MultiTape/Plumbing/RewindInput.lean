@@ -80,8 +80,8 @@ lemma step_eq {c : Cfg 0 Symbol RewindState input} {q : RewindState} (hc : c.sta
 after `j + 1` steps. -/
 lemma reachesWithin_walk {S : Fin 0 → Finset ℤ} {j : ℕ} (p : Fin (input.length + 2))
     (hj : p.val = j) (hp : j ≤ input.length) :
-    ((rewindInput Symbol).stepRelIn input S).ReachesWithin ⟨some .walk, p, tapes, heads, out⟩
-      ⟨none, 1, tapes, heads, out⟩ (j + 1) := by
+    ((rewindInput Symbol).stepRelIn input (MultiTapeNTM.inCells S)).ReachesWithin
+      ⟨some .walk, p, tapes, heads, out⟩ ⟨none, 1, tapes, heads, out⟩ (j + 1) := by
   induction j generalizing p with
   | zero =>
     obtain rfl : p = 0 := Fin.ext hj
