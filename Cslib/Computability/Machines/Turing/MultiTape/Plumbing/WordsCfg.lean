@@ -64,6 +64,12 @@ lemma tapeOfList_zero (xs : List Symbol) : tapeOfList xs 0 = xs.head? := by
   rw [h, tapeOfList_ofNat]
   cases xs <;> rfl
 
+/-- The tapes whose work tape `i` holds exactly the word `ws i` with its head at the start, whose
+input head is at the start of the input, with output `out`. -/
+def wordsTapes (input : List Symbol) (ws : Fin k → List Symbol) (out : List Symbol) :
+    Tapes k Symbol input :=
+  ⟨1, fun i => tapeOfList (ws i), fun _ => 0, out⟩
+
 /-- The configuration whose work tape `i` holds exactly the word `ws i` with its head at the
 start, whose input head is at the start of the input, in state `q` with output `out`. -/
 @[simps]

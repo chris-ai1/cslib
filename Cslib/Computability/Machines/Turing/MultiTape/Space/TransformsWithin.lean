@@ -25,6 +25,8 @@ run is counted once, from `S`. The combinators come with a rule for it, such as
 
 ## Main results
 
+* `Turing.MultiTapeTM.exists_runPath_iff_transformsWithin`: a run between two tapes in time `t` and
+  space `s` is a transformation in `t` steps within at most `s` cells.
 * `Turing.MultiTapeTM.computesInTimeAndSpace_iff_transformsWithin`: computing in time `t` and space
   `s` is transforming the initial tapes in `t` steps within at most `s` cells.
 -/
@@ -70,6 +72,23 @@ lemma prependOutput (h : tm.TransformsWithin d d' t S) (pre : List Symbol) :
   SetRel.ReachesWithin.map ((tm.prependOutputHom pre).restrict fun _ hd => hd) h
 
 end TransformsWithin
+
+/-- A run of `tm` from its initial state on the tapes `d` to a halted configuration on the tapes
+`d'` in at most `t` steps and `s` cells is a transformation of `d` into `d'` in at most `t` steps
+within at most `s` cells. -/
+theorem exists_runPath_iff_transformsWithin {d d' : Tapes k Symbol input} {s : ℕ} :
+    (∃ p : tm.RunPath input, p.head = d.cfg (some tm.q₀) ∧ p.last = d'.cfg none ∧
+      p.length ≤ t ∧ p.space ≤ s) ↔ ∃ S, tm.TransformsWithin d d' t S ∧ ∑ i, (S i).card ≤ s := by
+  constructor
+  · rintro ⟨p, hh, hl, ht, hs⟩
+    refine ⟨p.visitedByTapeHead, ?_, hs⟩
+    rw [TransformsWithin, ← hh, ← hl]
+    exact (SetRel.ReachesWithin.of_forall_mem p fun c hc i =>
+      p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩).mono ht
+  · rintro ⟨S, h, hs⟩
+    obtain ⟨(p : tm.RunPath input), hh, hl, ht, hp⟩ :=
+      SetRel.ReachesWithin.exists_of_inter_prod h h.head_mem
+    exact ⟨p, hh, hl, ht, (p.space_le_sum_card hp).trans hs⟩
 
 /-- A machine computes `output` from `input` in time `t` and space `s` exactly when it transforms
 its initial tapes into tapes with that output in at most `t` steps, within at most `s` cells. -/

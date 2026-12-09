@@ -47,13 +47,6 @@ lemma exists_of_mem_map {p : RelSeries r} {f : r.Hom r'} {b : β} (hb : b ∈ p.
   let ⟨i, hi⟩ := hb
   ⟨p i, ⟨i, rfl⟩, hi⟩
 
-/-- A member of two joined series lies on one of them. -/
-lemma mem_or_mem_of_mem_smash {p q : RelSeries r} {h : p.last = q.head} {a : α}
-    (ha : a ∈ p.smash q h) : a ∈ p ∨ a ∈ q := by
-  obtain ⟨j, rfl⟩ := ha
-  refine Fin.addCases (m := p.length) (n := q.length + 1) (fun j => .inl ⟨j.castSucc, ?_⟩)
-    (fun j => .inr ⟨j, ?_⟩) j <;> simp [smash]
-
 /-- **Dropping stutters.** A series of the reflexive closure of `r` contains a series of `r` with
 the same ends that is at most as long: the repeated members are dropped. -/
 lemma exists_of_id_union (p : RelSeries (SetRel.id ∪ r)) :
