@@ -10,18 +10,23 @@ public import Cslib.Init
 public import Mathlib.Order.RelSeries
 
 /-!
-# Relation series within a set
+# Relation series and reachability in a bounded number of steps
 
-`RelSeries.StaysWithin p s` says that every member of the relation series `p` lies in `s`.
-`SetRel.ReachesWithin r a b n s` says that `a` reaches `b` in at most `n` steps of `r` without
-leaving `s`: there is a relation series of `r` from `a` to `b` of length at most `n` that stays
-within `s`. It composes by `refl`, `single`, `head`, `trans` and `map`, and by `mapRefl` along maps
-that may contract steps to points.
+`SetRel.ReachesWithin r a b n` says that `a` reaches `b` in at most `n` steps of `r`: there is a
+relation series of `r` from `a` to `b` of length at most `n`. It composes by `refl`, `single`,
+`head` and `trans`. It is carried along homomorphisms by `map`, and by `mapRefl` along maps that
+may contract steps to points.
+
+Reachability without leaving a set `s` is reachability in the restriction `r ∩ s ×ˢ s` of `r`.
+`SetRel.Hom.restrict` and `SetRel.Hom.restrictRefl` restrict homomorphisms, and
+`RelSeries.restrict` and `RelSeries.mem_of_inter_prod` convert between series of `r` inside `s` and
+series of the restriction.
 
 ## Main definitions
 
-* `RelSeries.StaysWithin`: every member of a relation series lies in a set.
-* `SetRel.ReachesWithin`: reachability in at most `n` steps within a set.
+* `SetRel.ReachesWithin`: reachability in at most `n` steps.
+* `SetRel.Hom.restrict`: a homomorphism that maps `s` into `u`, restricted to `s` and `u`.
+* `RelSeries.restrict`: a series inside `s`, as a series of the restriction to `s`.
 
 ## Main results
 
@@ -32,7 +37,7 @@ that may contract steps to points.
 
 @[expose] public section
 
-variable {α β : Type*} {r : SetRel α α} {r' : SetRel β β}
+variable {α β : Type*} {r r₁ : SetRel α α} {r' : SetRel β β} {s : Set α} {u : Set β}
 
 namespace RelSeries
 
@@ -71,79 +76,130 @@ lemma exists_of_id_union (p : RelSeries (SetRel.id ∪ r)) :
       · exact (mem_cons p _ _ a).mpr (.inl rfl)
       · exact (mem_cons p x _ a).mpr (.inr (hq a ha))
 
-/-- Every member of the series `p` lies in `s`. -/
-def StaysWithin (p : RelSeries r) (s : Set α) : Prop :=
-  ∀ a ∈ p, a ∈ s
+/-- A series whose members lie in `s`, as a series of the restriction of `r` to `s`. -/
+@[simps length toFun]
+def restrict (p : RelSeries r) (hp : ∀ a ∈ p, a ∈ s) : RelSeries (r ∩ s ×ˢ s) where
+  length := p.length
+  toFun := p
+  step i := ⟨p.step i, hp _ ⟨_, rfl⟩, hp _ ⟨_, rfl⟩⟩
+
+@[simp] lemma head_restrict (p : RelSeries r) (hp : ∀ a ∈ p, a ∈ s) :
+    (p.restrict hp).head = p.head := rfl
+
+@[simp] lemma last_restrict (p : RelSeries r) (hp : ∀ a ∈ p, a ∈ s) :
+    (p.restrict hp).last = p.last := rfl
+
+/-- A series of the restriction of `r` to `s` with at least one step lies in `s`. -/
+lemma mem_of_inter_prod (p : RelSeries (r ∩ s ×ˢ s)) (hp : p.length ≠ 0) {a : α}
+    (ha : a ∈ p) : a ∈ s := by
+  obtain ⟨i, rfl⟩ := ha
+  rcases Fin.eq_castSucc_or_eq_last i with ⟨j, rfl⟩ | rfl
+  · exact (p.step j).2.1
+  · obtain ⟨j, hj⟩ := Nat.exists_eq_add_one_of_ne_zero hp
+    have := (p.step ⟨j, by lia⟩).2.2
+    simpa [Fin.last, hj] using this
 
 end RelSeries
 
 namespace SetRel
 
-/-- `a` reaches `b` in at most `n` steps of `r` within `s`: there is a relation series of `r` from
-`a` to `b` of length at most `n` that stays within `s`. -/
-def ReachesWithin (r : SetRel α α) (a b : α) (n : ℕ) (s : Set α) : Prop :=
-  ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ n ∧ p.StaysWithin s
+/-- A homomorphism of relations that maps `s` into `u` is a homomorphism of their restrictions. -/
+def Hom.restrict (f : r.Hom r') (hf : Set.MapsTo f s u) : (r ∩ s ×ˢ s).Hom (r' ∩ u ×ˢ u) :=
+  ⟨f, fun ⟨h, ha, hb⟩ => ⟨f.map_rel h, hf ha, hf hb⟩⟩
+
+@[simp] lemma Hom.restrict_apply (f : r.Hom r') (hf : Set.MapsTo f s u) (a : α) :
+    f.restrict hf a = f a := rfl
+
+/-- A map that sends every step of `r` to a step of `r'` or to a point, and `s` into `u`, does so
+for the restrictions to `s` and `u`. -/
+def Hom.restrictRefl (f : r.Hom (SetRel.id ∪ r')) (hf : Set.MapsTo f s u) :
+    (r ∩ s ×ˢ s).Hom (SetRel.id ∪ r' ∩ u ×ˢ u) :=
+  ⟨f, fun ⟨h, ha, hb⟩ => (f.map_rel h).imp id fun h => ⟨h, hf ha, hf hb⟩⟩
+
+@[simp] lemma Hom.restrictRefl_apply (f : r.Hom (SetRel.id ∪ r')) (hf : Set.MapsTo f s u)
+    (a : α) : f.restrictRefl hf a = f a := rfl
+
+/-- `a` reaches `b` in at most `n` steps of `r`: there is a relation series of `r` from `a` to `b`
+of length at most `n`. -/
+def ReachesWithin (r : SetRel α α) (a b : α) (n : ℕ) : Prop :=
+  ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ n
 
 namespace ReachesWithin
 
-variable {s t : Set α} {u : Set β} {a b c : α} {m n : ℕ}
+variable {a b c : α} {m n : ℕ}
 
-/-- The start lies in the set. -/
-lemma head_mem (h : r.ReachesWithin a b n s) : a ∈ s :=
-  let ⟨p, hh, _, _, hp⟩ := h
-  hh ▸ hp _ p.head_mem
+/-- Every element reaches itself in no steps. -/
+lemma refl (a : α) : r.ReachesWithin a a 0 :=
+  ⟨.singleton r a, rfl, rfl, le_rfl⟩
 
-/-- The end lies in the set. -/
-lemma last_mem (h : r.ReachesWithin a b n s) : b ∈ s :=
-  let ⟨p, _, hl, _, hp⟩ := h
-  hl ▸ hp _ p.last_mem
-
-/-- A member of `s` reaches itself in no steps. -/
-lemma refl (ha : a ∈ s) : r.ReachesWithin a a 0 s :=
-  ⟨.singleton r a, rfl, rfl, le_rfl, fun _ ⟨_, hx⟩ => hx ▸ ha⟩
-
-/-- A step between members of `s` reaches within `s` in one step. -/
-lemma single (h : a ~[r] b) (ha : a ∈ s) (hb : b ∈ s) : r.ReachesWithin a b 1 s :=
+/-- A step reaches in one step. -/
+lemma single (h : a ~[r] b) : r.ReachesWithin a b 1 :=
   ⟨(RelSeries.singleton r a).snoc b (show ((RelSeries.singleton r a).last, b) ∈ r from h),
-    by simp, by simp, by simp, fun _ hx => by
-    rcases RelSeries.mem_snoc.mp hx with ⟨_, rfl⟩ | rfl <;> assumption⟩
+    by simp, by simp, by simp⟩
 
-/-- Reachability within `s` is transitive, the step bounds adding. -/
-lemma trans (h : r.ReachesWithin a b m s) (h' : r.ReachesWithin b c n s) :
-    r.ReachesWithin a c (m + n) s :=
-  let ⟨p, hh, hl, hm, hp⟩ := h
-  let ⟨q, hh', hl', hn, hq⟩ := h'
-  ⟨p.smash q (hl.trans hh'.symm), by simp [hh], by simp [hl'], by simp; lia,
-    fun _ hx => (RelSeries.mem_or_mem_of_mem_smash hx).elim (hp _) (hq _)⟩
+/-- Reachability is transitive, the step bounds adding. -/
+lemma trans (h : r.ReachesWithin a b m) (h' : r.ReachesWithin b c n) :
+    r.ReachesWithin a c (m + n) :=
+  let ⟨p, hh, hl, hm⟩ := h
+  let ⟨q, hh', hl', hn⟩ := h'
+  ⟨p.smash q (hl.trans hh'.symm), by simp [hh], by simp [hl'], by simp; lia⟩
 
-/-- A step from a member of `s`, followed by reachability within `s`. -/
-lemma head (h : a ~[r] b) (ha : a ∈ s) (h' : r.ReachesWithin b c n s) :
-    r.ReachesWithin a c (n + 1) s :=
-  Nat.add_comm 1 n ▸ (single h ha h'.head_mem).trans h'
+/-- A step followed by reachability. -/
+lemma head (h : a ~[r] b) (h' : r.ReachesWithin b c n) : r.ReachesWithin a c (n + 1) :=
+  Nat.add_comm 1 n ▸ (single h).trans h'
 
-/-- The step bound and the set can be enlarged. -/
-lemma mono (h : r.ReachesWithin a b m s) (hn : m ≤ n) (hs : s ⊆ t) : r.ReachesWithin a b n t :=
-  let ⟨p, hh, hl, hm, hp⟩ := h
-  ⟨p, hh, hl, hm.trans hn, fun x hx => hs (hp x hx)⟩
+/-- The step bound can be increased. -/
+lemma mono (h : r.ReachesWithin a b m) (hn : m ≤ n) : r.ReachesWithin a b n :=
+  let ⟨p, hh, hl, hm⟩ := h
+  ⟨p, hh, hl, hm.trans hn⟩
 
-/-- A homomorphism of relations that maps `s` to `u` preserves reachability within them. -/
-lemma map (f : r.Hom r') (h : r.ReachesWithin a b n s) (hf : Set.MapsTo f s u) :
-    r'.ReachesWithin (f a) (f b) n u :=
-  let ⟨p, hh, hl, hn, hp⟩ := h
-  ⟨p.map f, by simp [hh], by simp [hl], hn, fun _ hy =>
-    let ⟨x, hx, e⟩ := RelSeries.exists_of_mem_map hy
-    e ▸ hf (hp x hx)⟩
+/-- A homomorphism of relations preserves reachability. -/
+lemma map (f : r.Hom r') (h : r.ReachesWithin a b n) : r'.ReachesWithin (f a) (f b) n :=
+  let ⟨p, hh, hl, hn⟩ := h
+  ⟨p.map f, by simp [hh], by simp [hl], hn⟩
 
-/-- **A map that may contract steps.** A map that sends every step of `r` to a step of `r'` or
-to a single point maps reachability within `s` to reachability within `u`, in at most as many
-steps. -/
-lemma mapRefl (f : r.Hom (SetRel.id ∪ r')) (h : r.ReachesWithin a b n s)
-    (hf : Set.MapsTo f s u) : r'.ReachesWithin (f a) (f b) n u :=
-  let ⟨p, hh, hl, hn, hp⟩ := h
-  let ⟨q, hqh, hql, hqn, hq⟩ := (p.map f).exists_of_id_union
-  ⟨q, by simp [hqh, hh], by simp [hql, hl], hqn.trans hn, fun _ hy =>
-    let ⟨x, hx, e⟩ := RelSeries.exists_of_mem_map (hq _ hy)
-    e ▸ hf (hp x hx)⟩
+/-- Reachability is monotone in the relation. -/
+lemma mono_rel (h : r.ReachesWithin a b n) (hr : r ⊆ r₁) : r₁.ReachesWithin a b n :=
+  h.map (r' := r₁) ⟨id, fun h => hr h⟩
+
+/-- **Dropping stutters.** Reachability in the reflexive closure is reachability. -/
+lemma of_id_union (h : (SetRel.id ∪ r).ReachesWithin a b n) : r.ReachesWithin a b n :=
+  let ⟨p, hh, hl, hn⟩ := h
+  let ⟨q, hqh, hql, hqn, _⟩ := p.exists_of_id_union
+  ⟨q, hqh.trans hh, hql.trans hl, hqn.trans hn⟩
+
+/-- **A map that may contract steps.** A map that sends every step of `r` to a step of `r'` or to a
+single point preserves reachability, in at most as many steps. -/
+lemma mapRefl (f : r.Hom (SetRel.id ∪ r')) (h : r.ReachesWithin a b n) :
+    r'.ReachesWithin (f a) (f b) n :=
+  (h.map f).of_id_union
+
+/-- In the restriction to `s`, the start of a run with at least one step lies in `s`. -/
+lemma head_mem_of_ne (h : (r ∩ s ×ˢ s).ReachesWithin a b n) (hab : a ≠ b) : a ∈ s :=
+  let ⟨p, hh, hl, _⟩ := h
+  hh ▸ p.mem_of_inter_prod (fun h0 => hab (hh ▸ hl ▸
+    RelSeries.subsingleton_of_length_eq_zero h0 p.head_mem p.last_mem)) p.head_mem
+
+/-- In the restriction to `s`, the end of a run with at least one step lies in `s`. -/
+lemma last_mem_of_ne (h : (r ∩ s ×ˢ s).ReachesWithin a b n) (hab : a ≠ b) : b ∈ s :=
+  let ⟨p, hh, hl, _⟩ := h
+  hl ▸ p.mem_of_inter_prod (fun h0 => hab (hh ▸ hl ▸
+    RelSeries.subsingleton_of_length_eq_zero h0 p.head_mem p.last_mem)) p.last_mem
+
+/-- A run in the restriction to `s` that starts in `s` is a series of `r` through `s`. -/
+lemma exists_of_inter_prod (h : (r ∩ s ×ˢ s).ReachesWithin a b n) (ha : a ∈ s) :
+    ∃ p : RelSeries r, p.head = a ∧ p.last = b ∧ p.length ≤ n ∧ ∀ x ∈ p, x ∈ s := by
+  obtain ⟨q, rfl, rfl, hn⟩ := h
+  refine ⟨q.map ⟨id, fun h => h.1⟩, rfl, rfl, hn, fun x hx => ?_⟩
+  obtain ⟨x, hx, rfl⟩ := RelSeries.exists_of_mem_map hx
+  by_cases h0 : q.length = 0
+  · exact RelSeries.subsingleton_of_length_eq_zero h0 q.head_mem hx ▸ ha
+  · exact q.mem_of_inter_prod h0 hx
+
+/-- A series of `r` through `s` is a run in the restriction to `s`. -/
+lemma of_forall_mem (p : RelSeries r) (hp : ∀ x ∈ p, x ∈ s) :
+    (r ∩ s ×ˢ s).ReachesWithin p.head p.last p.length :=
+  ⟨p.restrict hp, rfl, rfl, le_rfl⟩
 
 end ReachesWithin
 
