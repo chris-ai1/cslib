@@ -189,10 +189,13 @@ public theorem TransformsWithin.extendTapes {tm : MultiTapeTM k Symbol State}
     (hD : ∀ l ∉ Set.range e, D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
     (hT : ∀ l ∉ Set.range e, D.workTapePos l ∈ T l) :
     (tm.extendTapes e).TransformsWithin D D' t T := by
-  have h' := h.map (embedHom tm e D.workTapes D.workTapePos)
-    (u := {c | ∀ l, c.workTapePos l ∈ T l}) fun _ hc l =>
-    (em (l ∈ Set.range e)).elim (fun ⟨j, hj⟩ => hj ▸ by simpa using hc j)
-      fun hl => by simpa [hl] using hT l hl
+  have h' : ((tm.extendTapes e).stepRelIn input T).ReachesWithin
+      (embedHom tm e D.workTapes D.workTapePos ((D.restrict e).cfg (some tm.q₀)))
+      (embedHom tm e D.workTapes D.workTapePos ((D'.restrict e).cfg none)) t :=
+    SetRel.ReachesWithin.map ((embedHom tm e D.workTapes D.workTapePos).restrict
+      (s := MultiTapeNTM.inCells fun j => T (e j)) (u := MultiTapeNTM.inCells T) fun _ hc l =>
+      (em (l ∈ Set.range e)).elim (fun ⟨j, hj⟩ => hj ▸ by simpa using hc j)
+        fun hl => by simpa [hl] using hT l hl) h
   rwa [embedHom_apply, embedHom_apply, embed_restrict e D' _ hD,
     embed_restrict e D _ fun _ _ => ⟨rfl, rfl⟩] at h'
 

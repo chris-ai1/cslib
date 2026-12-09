@@ -38,8 +38,8 @@ requires every path of at least `t` steps to end in a halted configuration.
 * `MultiTapeNTM`: the machine, an initial state and a transition relation
 * `Step`: the one-step relation on configurations
 * `RunPath`: finite relation series of steps
-* `RunsWithin`: a run between two configurations through given configurations, as
-  `SetRel.ReachesWithin` of the step relation
+* `inCells`, `stepRelIn`: the configurations with their work heads in given cells, and the steps
+  between them
 * `ComputationPath`: a run path starting at the initial configuration
 * `Adapter`, `Follows`: a machine follows another when it performs each of its transitions,
   reading and acting through an adapter
@@ -142,18 +142,15 @@ def time (p : ntm.RunPath input) : ℕ := p.length
 
 end RunPath
 
-section RunsWithin
+/-- The configurations whose work heads lie in the cells `S`. -/
+abbrev inCells (S : Fin k → Finset ℤ) : Set (Cfg k Symbol State input) :=
+  {c | ∀ i, c.workTapePos i ∈ S i}
 
-variable {k' : ℕ} {State' : Type*} {input' : List Symbol} {ntm' : MultiTapeNTM k' Symbol State'}
-  {c c' : Cfg k Symbol State input} {t : ℕ} {C : Set (Cfg k Symbol State input)}
-  {C' : Set (Cfg k' Symbol State' input')}
-
-/-- `ntm` runs from `c` to `c'` in at most `t` steps through configurations in `C`. -/
-abbrev RunsWithin (ntm : MultiTapeNTM k Symbol State) (c c' : Cfg k Symbol State input) (t : ℕ)
-    (C : Set (Cfg k Symbol State input)) : Prop :=
-  (ntm.stepRel input).ReachesWithin c c' t C
-
-end RunsWithin
+/-- The steps of `ntm` between configurations whose work heads lie in the cells `S`: the step
+relation, restricted to `inCells S`. -/
+abbrev stepRelIn (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)
+    (S : Fin k → Finset ℤ) : SetRel (Cfg k Symbol State input) (Cfg k Symbol State input) :=
+  ntm.stepRel input ∩ inCells S ×ˢ inCells S
 
 /-- A run path starting at the initial configuration for `input`. -/
 structure ComputationPath (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)
