@@ -33,63 +33,6 @@ open Cslib.Encoding
 
 variable {α β γ : Type*}
 
-namespace Take
-
-private def machine (n : ℕ) : MultiTapeTM 0 Bool (Fin (n + 1)) :=
-  ofTr 0 fun i inp _ =>
-    if h : i.val < n ∧ inp.isSome then
-      ⟨1, nofun, inp, some ⟨i.val + 1, by omega⟩⟩
-    else ⟨0, nofun, none, none⟩
-
-private def cfg (w : List Bool) {n : ℕ} (i : Fin (n + 1)) :
-    Cfg 0 Bool (Fin (n + 1)) w :=
-  ⟨some i, ⟨min i.val w.length + 1, by omega⟩, nofun, nofun, w.take i.val⟩
-
-private lemma scan (w : List Bool) (n i : ℕ) (hi : i ≤ n) (hw : i ≤ w.length) :
-    (machine n).runFrom ((machine n).initCfg w) i = cfg w ⟨i, by omega⟩ := by
-  induction i with
-  | zero => exact Cfg.ext_zero_tapes rfl (by simp [cfg, runFrom]) rfl
-  | succ i ih =>
-    rw [runFrom, Function.iterate_succ_apply', ← runFrom, ih (by omega) (by omega),
-      step_of_state rfl, inputSymbolInner i (by simp [cfg]; omega) (by omega), machine, tr_ofTr]
-    simp only [Option.isSome_some, and_true, dite_eq_left (show i < n by omega)]
-    refine Cfg.ext_zero_tapes rfl ?_ ?_
-    · apply Fin.ext
-      simp [cfg, Action.apply, moveInputPos]
-      split <;> simp <;> omega
-    · exact (List.take_succ_eq_append_getElem (by omega : i < w.length)).symm
-
-private lemma computes (w : List Bool) (n : ℕ) :
-    (machine n).ComputesInTimeAndSpace w (w.take n) (n + 1) 0 := by
-  let i := min n w.length
-  have hi : i ≤ n := min_le_left _ _
-  have hw : i ≤ w.length := min_le_right _ _
-  let c := cfg w (n := n) ⟨i, by omega⟩
-  have stop : ¬(i < n ∧ c.inputSymbol.isSome) := by
-    rintro ⟨hlt, hs⟩
-    rw [inputSymbol_eq_none_of_boundary (.inr (by simp [c, cfg, i]; omega))] at hs
-    contradiction
-  have last : (machine n).runFrom ((machine n).initCfg w) (i + 1) =
-      c.withState (none : Option (Fin (n + 1))) := by
-    rw [runFrom, Function.iterate_succ_apply', ← runFrom, scan w n i hi hw,
-      step_of_state rfl, machine, tr_ofTr, dite_eq_right stop]
-    apply Cfg.ext_zero_tapes <;> simp [Action.apply, c]
-  have halt := congrArg Cfg.state last
-  refine ⟨⟨_, halt, ?_⟩, (runsInTime_of_halted halt).mono (by omega), by simp⟩
-  rw [last]
-  change w.take i = w.take n
-  by_cases h : n ≤ w.length
-  · rw [show i = n from min_eq_left h]
-  · have le : w.length ≤ n := by omega
-    simp [i, min_eq_right le, List.take_of_length_le le]
-
-end Take
-
-/-- Copy at most the first `n` bits of an encoded input. -/
-public theorem computableInTimeAndSpace_take (enc : α ↪ List Bool) (n : ℕ) :
-    ComputableInTimeAndSpace (fun x => (enc x).take n) enc encBits (fun _ => n + 1) 0 :=
-  ⟨0, _, inferInstance, Take.machine n, fun x => Take.computes (enc x) n⟩
-
 variable {enc₁ : α ↪ List Bool} {enc₂ : β ↪ List Bool} {encOut : γ ↪ List Bool}
 
 /-- The first bit of a sum code selects the right branch. -/
