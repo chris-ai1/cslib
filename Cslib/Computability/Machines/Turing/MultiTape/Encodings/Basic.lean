@@ -9,6 +9,8 @@ module
 public import Cslib.Computability.Encoding.Basic
 public import Cslib.Computability.Machines.Turing.MultiTape.Transducer
 
+import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.SkipInputPrefix
+
 /-!
 # Machines on encoded values
 
@@ -26,6 +28,8 @@ words, and this function realizes the function on values in the sense of `Cslib.
 * `Turing.MultiTapeTM.ComputesFunInTimeAndSpace.congr_out`,
   `Turing.MultiTapeTM.ComputableInTimeAndSpace.congr_out`: the output type and encoding of a
   computable function can be replaced by ones that yield the same code words.
+* `Turing.MultiTapeTM.ComputableInTimeAndSpace.skipInputPrefix`: compute on the payload
+  of an input whose encoding starts with a fixed prefix.
 -/
 
 public section
@@ -72,5 +76,18 @@ theorem ComputableInTimeAndSpace.congr_out {f : α → β} {f' : α → γ} {enc
     ComputableInTimeAndSpace f' encIn encOut' t s := by
   obtain ⟨k, State, hfinite, tm, htm⟩ := h
   exact ⟨k, State, hfinite, tm, htm.congr_out henc⟩
+
+/-- Ignore a fixed prefix of the input encoding. Each skipped bit costs a factor of three
+in time and no additional work space. -/
+theorem ComputableInTimeAndSpace.skipInputPrefix
+    {enc : α ↪ List Bool} {encIn : γ ↪ List Bool}
+    {f : α → β} {t s : α → ℕ} (h : ComputableInTimeAndSpace f enc encOut t s)
+    (w : List Bool) (payload : γ → α) (he : ∀ x, encIn x = w ++ enc (payload x)) :
+    ComputableInTimeAndSpace (f ∘ payload) encIn encOut
+      (fun x => 3 ^ w.length * t (payload x)) (s ∘ payload) := by
+  obtain ⟨k, Q, _, tm, htm⟩ := h
+  refine ⟨k, _, inferInstance, tm.skipInputPrefix w.length, fun x => ?_⟩
+  rw [he]
+  exact (htm (payload x)).skipInputPrefix w
 
 end Turing.MultiTapeTM
