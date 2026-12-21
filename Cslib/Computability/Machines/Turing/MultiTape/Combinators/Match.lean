@@ -17,6 +17,7 @@ import Mathlib.Basic.Finite.Sum
 import Mathlib.Data.Fintype.Option
 import Mathlib.Data.List.Infix
 import Mathlib.Data.Set.Finite.Lattice
+import Mathlib.Data.Set.Finite.List
 import Mathlib.Data.Set.Finite.Range
 
 /-!
@@ -55,43 +56,43 @@ noncomputable section
 ### Recognising the tag in finite control
 
 The combined machine does not write the tag machine's output to a tape. It feeds the output
-into finite control instead. The output can be arbitrarily long, but only the finitely many
-tag codes `enc i` matter. So the machine stores the output only while it is a prefix of some
-tag code (an element of `encPrefixes enc Finset.univ`), and stores `none` once it is not. That
-decision is final: appending more bits never turns a non-prefix back into a prefix
-(`prefix_mem_encPrefixes`). When the tag machine halts, `decode` checks whether the stored word is
-exactly a tag code. The check waits until then, so one tag code may be a prefix of another.
+into finite control instead, using the automaton `takeDA` that also reads the input of almost
+constant functions. The output can be arbitrarily long, but only the finitely many tag codes
+`enc i` matter, and none of them is longer than `codeBound enc - 1`. So the machine stores only
+the first `codeBound enc` bits of the output: the stored word is a tag code exactly when the
+whole output is. When the tag machine halts, `decode` checks whether the stored word is a tag
+code. The check waits until then, so one tag code may be a prefix of another.
 -/
 
 section Prefixes
 
 variable (enc : ι ↪ List Bool)
 
-/-- The tag machine's output so far, if it is a prefix of some tag code, and `none` otherwise. -/
-private abbrev Matcher := Option (encPrefixes enc Finset.univ)
+/-- One more than the length of the longest tag code. -/
+private def codeBound : ℕ := (Finset.univ.sup fun i => (enc i).length) + 1
 
-open scoped Classical in
+/-- The first `codeBound enc` bits of the tag machine's output so far. -/
+private abbrev Matcher := {w : List Bool // w.length ≤ codeBound enc}
+
 private def matchPrefix (word : List Bool) : Matcher enc :=
-  if h : word ∈ encPrefixes enc Finset.univ then some ⟨word, h⟩ else none
+  (takeDA (codeBound enc)).mtr (takeDA (codeBound enc)).start word
 
 private theorem matchPrefix_append (word bits : List Bool) :
-    matchPrefix enc (word ++ bits) =
-      (matchPrefix enc word).bind (fun w => matchPrefix enc (w.val ++ bits)) := by
-  by_cases h : word ∈ encPrefixes enc Finset.univ
-  · simp [matchPrefix, h]
-  · have h' : word ++ bits ∉ encPrefixes enc Finset.univ :=
-      fun h' => h (prefix_mem_encPrefixes h' (List.prefix_append _ _))
-    simp [matchPrefix, h, h']
+    matchPrefix enc (word ++ bits) = (takeDA (codeBound enc)).mtr (matchPrefix enc word) bits :=
+  Cslib.FLTS.mtr_append_eq
 
 variable {enc} in
 private def decode (state : Matcher enc) : Option ι :=
-  state.bind fun w => Function.partialInv enc w.val
+  Function.partialInv enc state.val
 
 private theorem decode_matchPrefix (i : ι) :
     decode (matchPrefix enc (enc i)) = some i := by
-  have h : enc i ∈ encPrefixes enc Finset.univ :=
-    mem_encPrefixes (Finset.mem_univ i) List.prefix_rfl
-  simp [decode, matchPrefix, h, Function.partialInv_left enc.injective]
+  have h : (enc i).length ≤ codeBound enc := by
+    have := Finset.le_sup (f := fun i => (enc i).length) (Finset.mem_univ i)
+    simp only [codeBound]
+    omega
+  simp [decode, matchPrefix, takeDA_mtr_start, List.take_of_length_le h,
+    Function.partialInv_left enc.injective]
 
 end Prefixes
 
@@ -126,8 +127,8 @@ private def dispatch : MultiTapeTM k Bool (State enc Cond Branch) :=
     match q with
     | .inl (q, m) =>
       let a := test.tr q inp work
-      ⟨a.inputTape, a.workTapes, none, testState branch a.state
-        (m.bind fun w => matchPrefix enc (w.val ++ a.output.toList))⟩
+      ⟨a.inputTape, a.workTapes, none,
+        testState branch a.state ((takeDA (codeBound enc)).mtr m a.output.toList)⟩
     | .inr ⟨b, q⟩ => (branch b).adaptedTr (.mapState (Option.map (branchState b))) q inp work
 
 private def testHom {input : List Bool} :
@@ -262,6 +263,7 @@ public theorem ComputableInTimeAndSpace.matchOn {ι : Type*} [Finite ι]
   have hkb (i : Fin n) : kb i ≤ m := hm ⟨i, rfl⟩
   let tm := Match.dispatch enc (test.extendTapes (Fin.castAddEmb m))
     (Match.rewound hkb branch)
+  have := (List.finite_length_le Bool (Match.codeBound enc)).to_subtype
   refine ⟨3 * (kc + m), kc + m, _, inferInstance, tm, fun x => ?_⟩
   have run (i : ι) (hi : tag x = i) :
       tm.ComputesInTimeAndSpace (encIn x) (encOut (f i ⟨x, hi⟩))
