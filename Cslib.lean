@@ -122,6 +122,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Configuration
 public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.Basic
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.Delimit
+public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.Elim
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.HeadCases
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.List
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.Nat
